@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viennetta Scope 1 · Opsi KUKA berdampingan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: dua simulasi berdampingan (viewport + KPI per opsi), kontrol bersama di bawah; menumpuk di layar sempit */
+:root{
+  --bg:#eceeea; --surface:#f7f8f5; --fg:#1c2220; --muted:#5b6560; --line:#d3d8d3;
+  --accent:#e2600f; --ok:#2b8a3e; --warn:#b97400; --bad:#c62828;
+  --scene:#dde3df; --floor:#cfd6d1; --grid1:#9ea9a3; --grid2:#bcc5c0; --chip:#e6e9e4;
+  --f-ui:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121614; --surface:#1a201d; --fg:#e4e9e5; --muted:#9aa59f; --line:#2c3531;
+    --accent:#ff7a2e; --ok:#5cc26f; --warn:#e2a23a; --bad:#ef6a5e;
+    --scene:#171c1a; --floor:#1f2623; --grid1:#3a4540; --grid2:#2a332f; --chip:#232a27; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121614; --surface:#1a201d; --fg:#e4e9e5; --muted:#9aa59f; --line:#2c3531;
+  --accent:#ff7a2e; --ok:#5cc26f; --warn:#e2a23a; --bad:#ef6a5e;
+  --scene:#171c1a; --floor:#1f2623; --grid1:#3a4540; --grid2:#2a332f; --chip:#232a27; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:14px;line-height:1.45;
+  padding:12px max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px))}
+.bar{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:10px}
+.bar h1{font-size:18px;font-weight:600;margin:0;text-wrap:balance}
+.bar .sub{color:var(--muted);font-size:13px}
+.ctlbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.vhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.vhead h2{font-size:15px;font-weight:600;margin:0}
+.vhead .tag{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.vhead .pill{margin-left:auto}
+.view{position:relative;height:min(52vh,520px);min-height:320px;border-radius:10px;overflow:hidden;background:var(--scene);border:1px solid var(--line)}
+.view canvas{display:block;width:100%;height:100%;touch-action:none}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;transform:translate(-50%,-100%);font-size:11px;font-family:var(--f-mono);white-space:nowrap;padding:2px 6px;border-radius:4px;
+  background:color-mix(in srgb,var(--surface) 85%,transparent);color:var(--fg);border:1px solid var(--line)}
+.lbl.robot{border-color:var(--accent);color:var(--accent)}
+.phase{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid var(--line);border-radius:8px;padding:6px 10px;pointer-events:none}
+.phase .k{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.phase .v{font-size:13.5px;font-weight:600}
+.cams{position:absolute;left:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 20px)}
+button,select{font:inherit;font-size:12.5px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--muted)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--fg);color:var(--surface);border-color:var(--fg)}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.sec h3{font-size:11.5px;font-weight:600;margin:0;color:var(--muted);letter-spacing:.07em;text-transform:uppercase}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kpi{background:var(--chip);border-radius:7px;padding:7px 9px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.kpi .l{font-size:11px;color:var(--muted)}
+.kpi .n{font-family:var(--f-mono);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.kpi .n small{font-size:11px;color:var(--muted);font-weight:400}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;color:#fff}
+.pill.ok{background:var(--ok)}.pill.warn{background:var(--warn)}.pill.bad{background:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;font-size:12.5px;min-width:220px;flex:1}
+.ctl output{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ctl input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+ol.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;counter-reset:st}
+ol.steps li{counter-increment:st;display:grid;grid-template-columns:22px 1fr;gap:6px;align-items:baseline;padding:3px 6px;border-radius:6px;font-size:12.5px}
+ol.steps li::before{content:counter(st);font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+ol.steps li.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.note{font-size:12.5px;color:var(--muted);margin:0}
+.note b{color:var(--fg);font-weight:500}
+ul.note{padding-left:16px;display:flex;flex-direction:column;gap:4px}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+table.cmpt{border-collapse:collapse;font-size:12.5px;width:100%}
+table.cmpt th,table.cmpt td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.cmpt th{color:var(--muted);font-weight:500;font-size:11.5px}
+table.cmpt td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+@media (max-width:1100px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:860px){ .cmp,.bottom{grid-template-columns:minmax(0,1fr)} }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Viennetta Scope 1 · dua opsi KUKA berdampingan</h1>
+  <span class="sub">Aliran filling yang sama untuk kedua opsi, kontinu tanpa jeda</span>
+</header>
+
+<div class="ctlbar">
+  <div class="row" role="group" aria-label="Produk per plate">
+    <span style="font-size:12.5px">Produk per plate</span>
+    <button id="n4" type="button" aria-pressed="false">4 produk</button><button id="n5" type="button" aria-pressed="true">5 produk</button>
+  </div>
+  <div class="row">
+    <button id="play" type="button">Jeda</button>
+    <select id="simspeed" aria-label="Kecepatan simulasi"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    <button id="reset" type="button">Ulang</button>
+  </div>
+  <div class="ctl"><label for="ppm">Output filling (kedua opsi)</label><output id="ppmO">41 ppm</output><input type="range" id="ppm" min="40" max="44" step="1" value="41"></div>
+  <div class="ctl"><label for="vA">Opsi A · kecepatan bawa produk (grup)</label><output id="vAO">300 mm/s</output><input type="range" id="vA" min="200" max="800" step="50" value="300"></div>
+  <div class="ctl"><label for="vB">Opsi B · kecepatan bawa 1 produk</label><output id="vBO">600 mm/s</output><input type="range" id="vB" min="200" max="800" step="50" value="600"></div>
+  <div class="ctl"><label for="zb">Opsi B · titik tata di plate (dari ujung conveyor U ke arah tunnel)</label><output id="zbO">0 mm</output><input type="range" id="zb" min="0" max="700" step="50" value="0"></div>
+  <div class="ctl"><label for="tz">Ujung conveyor U → mulut tunnel (searah plate)</label><output id="tzO">1.450 mm</output><input type="range" id="tz" min="1350" max="3000" step="50" value="1450"></div>
+</div>
+
+<main class="cmp">
+  <section class="col" aria-labelledby="hA">
+    <div class="vhead"><h2 id="hA">Opsi A · iiwa 14 + nest</h2><span class="tag">pindah 1 plate sekaligus (4/5 produk)</span><span class="pill ok" id="A-pill">–</span></div>
+    <div class="view" id="A-view">
+      <div class="labels" id="A-labels"></div>
+      <div class="phase" aria-live="polite"><div class="k" id="A-phK">Langkah</div><div class="v" id="A-phV">–</div></div>
+      <div class="cams" role="group" aria-label="Kamera opsi A">
+        <button data-cam="iso" type="button" aria-pressed="true">Isometrik</button><button data-cam="top" type="button" aria-pressed="false">Atas</button><button data-cam="close" type="button" aria-pressed="false">Dekat nest</button>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="kpis">
+        <div class="kpi"><span class="l">Siklus robot / waktu tersedia</span><span class="n" id="A-cyc">–</span></div>
+        <div class="kpi"><span class="l">Utilisasi robot</span><span class="n" id="A-util">–</span></div>
+        <div class="kpi"><span class="l">Produk tidak terambil</span><span class="n" id="A-miss">0</span></div>
+        <div class="kpi"><span class="l">Produk tertata / menit</span><span class="n" id="A-out">–</span></div>
+        <div class="kpi"><span class="l">Celah min ke nest / conveyor U</span><span class="n" id="A-gap">–</span></div>
+        <div class="kpi"><span class="l">Celah finger terbuka: ke tray / tetangga</span><span class="n" id="A-fng">–</span></div>
+        <div class="kpi"><span class="l">Filling → tunnel</span><span class="n" id="A-tun">–</span></div>
+        <div class="kpi"><span class="l">Jangkauan maks</span><span class="n" id="A-reach">–</span></div>
+      </div>
+      <ol class="steps" id="A-steps">
+        <li>Produk dibawa 2 sabuk bulat (di bawah rim tatakan) sampai stopper 5 mm; side guide memusatkan</li>
+        <li>Kedua sabuk membuka ke samping, produk turun lurus 20 mm ke kantong (4 corner locator)</li>
+        <li>Nest index 125 mm (maks 300 mm/s), kantong berikutnya di bawah loader</li>
+        <li>Kantong 1 plate penuh → gripper turun 95 mm, finger masuk celah antar tray, lip 8 mm di bawah rim</li>
+        <li>Angkat 70 mm (di atas produk lain di nest), putar 90° sambil bergeser, turun ke plate (ikut laju plate)</li>
+        <li>Finger membuka 20 mm di 6 mm di atas plate, semua produk turun rata</li>
+        <li>Kembali di atas nest, menunggu grup berikutnya</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="col" aria-labelledby="hB">
+    <div class="vhead"><h2 id="hB">Opsi B · KR AGILUS HM (1.100 mm)</h2><span class="tag">tangkap 1 produk di ujung chute</span><span class="pill ok" id="B-pill">–</span></div>
+    <div class="view" id="B-view">
+      <div class="labels" id="B-labels"></div>
+      <div class="phase" aria-live="polite"><div class="k" id="B-phK">Langkah</div><div class="v" id="B-phV">–</div></div>
+      <div class="cams" role="group" aria-label="Kamera opsi B">
+        <button data-cam="iso" type="button" aria-pressed="true">Isometrik</button><button data-cam="top" type="button" aria-pressed="false">Atas</button><button data-cam="close" type="button" aria-pressed="false">Dekat chute</button>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="kpis">
+        <div class="kpi"><span class="l">Siklus robot / waktu tersedia</span><span class="n" id="B-cyc">–</span></div>
+        <div class="kpi"><span class="l">Utilisasi robot</span><span class="n" id="B-util">–</span></div>
+        <div class="kpi"><span class="l">Produk tidak tertangkap</span><span class="n" id="B-miss">0</span></div>
+        <div class="kpi"><span class="l">Produk tertata / menit</span><span class="n" id="B-out">–</span></div>
+        <div class="kpi"><span class="l">Gerakan robot / menit</span><span class="n" id="B-mpm">–</span></div>
+        <div class="kpi"><span class="l">Siklus terlama vs tersedia</span><span class="n" id="B-win">–</span></div>
+        <div class="kpi"><span class="l">Filling → tunnel</span><span class="n" id="B-tun">–</span></div>
+        <div class="kpi"><span class="l">Jangkauan maks</span><span class="n" id="B-reach">–</span></div>
+      </div>
+      <ol class="steps" id="B-steps">
+        <li>Gripper siap di ujung chute, finger terbuka</li>
+        <li>Produk meluncur masuk gripper, finger menutup di tatakan</li>
+        <li>Arahkan ke slot di plate + putar 90° (ikut plate)</li>
+        <li>Finger membuka, tray duduk di plate</li>
+        <li>Kembali ke chute sebelum produk berikutnya</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<div class="bottom">
+  <section class="sec">
+    <h3>Ringkasan perbandingan (hasil simulasi, mengikuti pengaturan di atas)</h3>
+    <table class="cmpt">
+      <thead><tr><th></th><th>Opsi A · iiwa + nest</th><th>Opsi B · KR AGILUS HM</th></tr></thead>
+      <tbody>
+        <tr><th>Gerakan robot</th><td id="T-mvA">–</td><td>41 / menit (1 per produk)</td></tr>
+        <tr><th>Laju plate tunnel</th><td class="num" id="T-plA">–</td><td class="num" id="T-plB">–</td></tr>
+        <tr><th>Filling → tunnel (terlama)</th><td class="num" id="T-tunA">–</td><td class="num" id="T-tunB">–</td></tr>
+        <tr><th>Waktu tersedia / siklus</th><td class="num" id="T-avA">–</td><td class="num" id="T-avB">–</td></tr>
+        <tr><th>Siklus terlama</th><td class="num" id="T-cyA">–</td><td class="num" id="T-cyB">–</td></tr>
+        <tr><th>Kecepatan bawa yang dibutuhkan</th><td>5 produk: 300 mm/s (margin 29%) · 4 produk: 300 mm/s margin 8%, disarankan 400 mm/s (margin 17%)</td><td>5 produk: ≥ 600 mm/s · 4 produk: ≥ 500 mm/s (di atas batas URS 300)</td></tr>
+        <tr><th>Tambahan mekanik</th><td>Loader 2 sabuk bulat + stopper, nest/pocket conveyor servo, gripper 4/5 pasang finger</td><td>Chute + gripper 1 produk</td></tr>
+        <tr><th>Celah terkecil (cek simulasi)</th><td>Finger terbuka 12 mm ke tray; 17 mm ke produk di loader; 36 mm ke conveyor U; 51 mm ke ujung nest</td><td>Belum dicek rinci</td></tr>
+        <tr><th>Keselamatan</th><td>Cobot (HRC), pagar ringan</td><td>Robot industri: pagar/area scanner SICK</td></tr>
+        <tr><th>Higienis / washdown</th><td>iiwa IP54 → perlu jaket washdown</td><td>Varian Hygienic Machine (stainless, oli H1)</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="sec">
+    <h3>Dasar dan asumsi</h3>
+    <ul class="note">
+      <li><b>Aliran:</b> filling 41 ppm kontinu, jalur chain → conveyor hijau → conveyor U sesuai gambar, chute 15° di ujung U. Kedua opsi memakai aliran yang sama.</li>
+      <li><b>Opsi A, loader:</b> chute gravitasi diganti 2 sabuk bulat PU Ø6 mm di bawah rim tatakan (rim 6 mm di kiri-kanan kue), kecepatan sama dengan conveyor U 250 mm/s. Side guide meruncing ke lebar tray + 4 mm (posisi z ±2 mm), stopper PU setinggi 5 mm hanya menyentuh tatakan (posisi x). Sabuk membuka 14 mm ke samping, produk turun lurus 20 mm tanpa miring.</li>
+      <li><b>Opsi A, nest:</b> pocket conveyor pendek (pitch 125 mm) di antara kedua lengan conveyor U, bergerak searah plate; index trapesium maks 300 mm/s, 1,5 m/s². Tiap kantong: saddle 50 mm di tengah (rim tatakan menggantung 17 mm untuk lip finger) + 4 corner locator berchamfer. Plate ditaruh di z 860, di antara ujung nest (700) dan conveyor U atas (995). Produk yang terlewat jatuh ke talang reject keluar lane.</li>
+      <li><b>Opsi B:</b> sama seperti simulasi sebelumnya; robot harus kembali ke ujung chute sebelum produk berikutnya (1,46 s). Kalau terlambat, produk lolos.</li>
+      <li><b>Dinamika (asumsi, perlu konfirmasi KUKA):</b> iiwa 14 — 1,0 m/s, 2,5 m/s², A7 135°/s, beban 4–5 produk + gripper ±6–6,5 kg (kapasitas 14 kg). KR AGILUS HM — 3 m/s, 12 m/s², A6 ±490°/s. Waktu buka/tutup finger 0,10–0,12 s.</li>
+      <li><b>Mulut tunnel</b> default 1,45 m dari ujung conveyor U (tepat di belakang conveyor U atas, sesuai foto aktual); geser slider bila dimensi resmi berbeda.</li>
+      <li><b>Plate tunnel</b> sinkron: output ÷ produk per plate (41 ppm → 8,2 plate/min untuk 5 produk, 10,25 plate/min untuk 4 produk; URS 8–13). Pitch 125 mm, ≥ 70 mm dari tepi plate.</li>
+    </ul>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+"use strict";
+// ================= konstanta layout (mm) =================
+const YP = 1000, YU = 1150;
+const P = 371, PW = 759, LANE = 0, LANE1 = -1160;
+const U_Z1 = 1140, U_CX = -870, U_R = 570, U_CZ = 570, XG0 = 1060, XG1 = 3880, XF = 5300;
+const X_UEND = -250, CH_L = 200, CH_A = 15*Math.PI/180, SL = CH_L + 90;
+const CATCH = {x: X_UEND - 90 + SL*Math.cos(CH_A), y: YU - SL*Math.sin(CH_A), z: 0};
+const VIN = 250, TR_L = 179.5, TR_W = 84.3;
+const SH = {ppm:41, speed:1, vA:300, vB:600, tz:1450, zb:0, n:5};
+const takt = () => 60/SH.ppm;
+const vPlate = () => P*SH.ppm/5/60;
+// jalur produk
+const segs = [{t:'L', a:{x:XF-500, z:U_Z1}, b:{x:U_CX, z:U_Z1}}, {t:'A'}, {t:'L', a:{x:U_CX, z:0}, b:{x:X_UEND-90, z:0}}];
+segs[0].len = segs[0].a.x - segs[0].b.x; segs[1].len = Math.PI*U_R; segs[2].len = segs[2].b.x - segs[2].a.x;
+const S_END = segs.reduce((s,g)=>s+g.len,0);
+function pathPos(s){ let r = s; for(const g of segs){ if(r <= g.len){ if(g.t==='L'){ const f = r/g.len; return {x:g.a.x + (g.b.x-g.a.x)*f, z:g.a.z + (g.b.z-g.a.z)*f, yaw:0}; }
+      const th = Math.PI/2 + r/U_R; return {x:U_CX + U_R*Math.cos(th), z:U_CZ + U_R*Math.sin(th), yaw:-(th + Math.PI/2)}; } r -= g.len; }
+  return {x:X_UEND-90, z:0, yaw:0}; }
+const CH_ACC = 9810*(Math.sin(CH_A) - 0.2*Math.cos(CH_A));
+const T_SLIDE = (-VIN + Math.sqrt(VIN*VIN + 2*CH_ACC*SL))/CH_ACC;
+const T_ARRIVE = S_END/VIN + T_SLIDE;
+const tArr = i => i*takt() + T_ARRIVE;
+
+// ================= gerak =================
+function tMove(d, v, a){ if(d <= 0) return 0; return d < v*v/a ? 2*Math.sqrt(d/a) : d/v + v/a; }
+function trapPos(t, D, v, a){ if(t <= 0) return 0; const T = tMove(D, v, a); if(t >= T) return D;
+  if(D < v*v/a){ const th = T/2; return t < th ? 0.5*a*t*t : D - 0.5*a*(T-t)*(T-t); }
+  const ta = v/a; if(t < ta) return 0.5*a*t*t; if(t > T - ta) return D - 0.5*a*(T-t)*(T-t); return 0.5*a*ta*ta + v*(t - ta); }
+const angD = (a,b) => Math.atan2(Math.sin(b-a), Math.cos(b-a));
+const ease = f => f<.5 ? 2*f*f : 1 - Math.pow(-2*f+2,2)/2;
+const dist3 = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
+const lerpPose = (a, b, e, lift) => ({x:a.x + (b.x-a.x)*e, y:a.y + (b.y-a.y)*e + lift*Math.sin(Math.PI*e), z:a.z + (b.z-a.z)*e, yaw:a.yaw + angD(a.yaw, b.yaw)*e});
+
+// ================= material bersama =================
+const std = (c,r,m) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+const M = {
+  orange:std(0xf06a1a,.45,.1), grey:std(0x5c6368,.5,.2), black:std(0x24272b,.55,.2), steel:std(0xb7bec2,.4,.2), steelD:std(0x7b858b,.5,.2), ss:std(0xdfe3e5,.3,.3),
+  white:std(0xeef0ef,.35,.1), chain:std(0x9a5a2a,.7,0), green:std(0x22a83a,.6,0), uconv:std(0xd9792b,.6,0), plate:std(0xf3f4f0,.7,0), plateIdle:std(0xd6d9d5,.8,0),
+  tray:new THREE.MeshStandardMaterial({color:0xf5f7f8, roughness:.25, transparent:true, opacity:.85}),
+  cake:std(0xd9b98a,.8,0), cream:std(0xf4ead6,.8,0), choc:std(0x5a321e,.6,0), blue:std(0x1f35d6,.5,.2), cab:std(0xc9ced1,.5,.2), tunnel:std(0x2f3438,.6,.2), star:std(0xb9c0e6,.5,.2),
+  nest:std(0x3a7bd5,.5,.1), flight:std(0xe9eef2,.35,.2), rej:std(0xc62828,.6,0)
+};
+const gc = {}; const bgeo = (w,h,d) => gc[w+'|'+h+'|'+d] || (gc[w+'|'+h+'|'+d] = new THREE.BoxGeometry(w,h,d));
+function box(w,h,d,mat,x,y,z,parent){ const m = new THREE.Mesh(bgeo(w,h,d), mat); m.position.set(x||0,y||0,z||0); parent.add(m); return m; }
+function cyl(r,len,mat,x,y,z,parent,axis){ const m = new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,28), mat); if(axis==='z') m.rotation.x = Math.PI/2; if(axis==='x') m.rotation.z = Math.PI/2; m.position.set(x,y,z); parent.add(m); return m; }
+function plateTex(idle){ const c = document.createElement('canvas'); c.width = 380; c.height = 186; const g = c.getContext('2d');
+  g.fillStyle = idle ? '#d6d9d5' : '#f2f3ef'; g.fillRect(0,0,380,186);
+  for(let r=0;r<4;r++) for(let k=0;k<8;k++){ g.fillStyle = '#6c7672'; g.beginPath(); g.arc(50 + k*41, 34 + r*40, 12, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+const pA = new THREE.MeshStandardMaterial({map:plateTex(false), roughness:.7}), pB = new THREE.MeshStandardMaterial({map:plateTex(true), roughness:.8});
+const up = new THREE.Vector3(0,1,0);
+function linkMesh(group, r, mat){ const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 24), mat); group.add(m); return m; }
+function place(m, a, b){ const d = new THREE.Vector3().subVectors(b, a); const L = d.length(); m.position.copy(a).addScaledVector(d, .5); m.scale.set(1, Math.max(1, L), 1); m.quaternion.setFromUnitVectors(up, d.normalize()); }
+// IK planar (base yaw + 2 link + flange lurus ke bawah)
+function armIK(c, p){ const W = new THREE.Vector3(p.x, p.y + c.GH + c.L3, p.z), S = new THREE.Vector3(c.x, c.y + c.h1, c.z);
+  const dx = W.x - S.x, dz = W.z - S.z, r = Math.hypot(dx, dz), h = W.y - S.y, d = Math.hypot(r, h), dd = Math.min(d, c.L1 + c.L2 - 1);
+  const cc = Math.max(-1, Math.min(1, (c.L1*c.L1 + dd*dd - c.L2*c.L2)/(2*c.L1*dd))), a = Math.atan2(h, r) + Math.acos(cc);
+  const ux = dx/(r||1), uz = dz/(r||1); const E = new THREE.Vector3(S.x + ux*c.L1*Math.cos(a), S.y + c.L1*Math.sin(a), S.z + uz*c.L1*Math.cos(a));
+  const k = dd/d; return {S, E, W:new THREE.Vector3(S.x + dx*k, S.y + h*k, S.z + dz*k), reach:d/(c.L1+c.L2)}; }
+function makeProduct(scene){ const g = new THREE.Group();
+  box(TR_L, 6.6, TR_W, M.tray, 0, 3.3, 0, g); box(TR_L-2, 16, 72, M.cake, 0, 15, 0, g); box(TR_L-2, 8, 72, M.cream, 0, 27, 0, g); box(TR_L-2, 16, 72, M.cake, 0, 39, 0, g); box(TR_L-4, 7, 70, M.choc, 0, 50.5, 0, g);
+  scene.add(g); return g; }
+
+// ================= dunia bersama (layout dari gambar) =================
+function buildWorld(scene, opt){
+  const W = {};
+  W.floorMat = std(0xcccccc,1,0);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16000, 14000), W.floorMat); floor.rotation.x = -Math.PI/2; floor.position.set(1500,-1,0); scene.add(floor);
+  W.plates = []; W.idle = [];
+  [LANE, LANE1].forEach((lx, li) => {
+    box(16, 90, 7600, M.steel, lx-PW/2-20, YP-55, 0, scene); box(16, 90, 7600, M.steel, lx+PW/2+20, YP-55, 0, scene);
+    for(let z=-3400; z<3600; z+=1200){ box(40, YP-100, 40, M.steel, lx-PW/2-20, (YP-100)/2, z, scene); box(40, YP-100, 40, M.steel, lx+PW/2+20, (YP-100)/2, z, scene); }
+    const side = li ? M.plateIdle : M.plate, mats = [side, side, li ? pB : pA, side, side, side];
+    for(let k=0;k<20;k++){ const m = new THREE.Mesh(bgeo(PW, 12, P-10), mats); m.position.set(lx, YP-6, 0); scene.add(m); (li ? W.idle : W.plates).push(m); }
+  });
+  const tun = new THREE.Group(); scene.add(tun); box(2400, 2200, 120, M.tunnel, (LANE+LANE1)/2, 1100, 0, tun); tun.position.z = SH.tz; W.tun = tun;
+  box(1200, 1700, 1100, M.cab, XF+300, 850, U_Z1, scene);
+  box(XF-XG1, 14, 140, M.chain, (XF+XG1)/2, YU-7, U_Z1, scene);
+  const s = new THREE.Shape(); for(let i=0;i<16;i++){ const r = i%2? 330:470, a = i/16*Math.PI*2; i? s.lineTo(Math.cos(a)*r, Math.sin(a)*r) : s.moveTo(Math.cos(a)*r, Math.sin(a)*r); } s.closePath();
+  W.star = new THREE.Mesh(new THREE.ExtrudeGeometry(s, {depth:12, bevelEnabled:false}), M.star); W.star.rotation.x = -Math.PI/2; W.star.position.set(4500, YU+30, U_Z1-520); scene.add(W.star);
+  box(XG1-XG0, 14, 140, M.green, (XG0+XG1)/2, YU-7, U_Z1, scene);
+  [[XF-XG1,(XF+XG1)/2],[XG1-XG0,(XG0+XG1)/2]].forEach(([w,cx]) => { box(w, 90, 20, M.steel, cx, YU-60, U_Z1-80, scene); box(w, 90, 20, M.steel, cx, YU-60, U_Z1+80, scene); });
+  for(let x=XG0+300; x<XF; x+=1100){ box(40, YU-110, 40, M.steel, x, (YU-110)/2, U_Z1-80, scene); box(40, YU-110, 40, M.steel, x, (YU-110)/2, U_Z1+80, scene); }
+  box(XG0-U_CX, 40, 290, M.uconv, (XG0+U_CX)/2, YU-20, U_Z1, scene);
+  const sh = new THREE.Shape(); sh.absarc(0,0,U_R+145, Math.PI/2, 3*Math.PI/2, false); sh.absarc(0,0,U_R-145, 3*Math.PI/2, Math.PI/2, true);
+  const um = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, {depth:40, bevelEnabled:false}), M.uconv); um.rotation.x = Math.PI/2; um.position.set(U_CX, YU, U_CZ); scene.add(um);
+  box(X_UEND-U_CX, 40, 290, M.uconv, (U_CX+X_UEND)/2, YU-20, 0, scene);
+  [[-1450,600],[-1100,1140],[-440,1140],[-1100,0]].forEach(p => box(50, YU-YP+20, 50, M.uconv, p[0], (YU+YP)/2-30, p[1], scene));
+  if(opt.chute !== false){ const chute = new THREE.Group(); chute.position.set(X_UEND, YU, 0); chute.rotation.z = -CH_A; scene.add(chute);
+  box(CH_L, 6, 120, M.ss, CH_L/2, -3, 0, chute); box(CH_L, 30, 4, M.ss, CH_L/2, 12, -62, chute); box(CH_L, 30, 4, M.ss, CH_L/2, 12, 62, chute); }
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f8c, .75));
+  const sun = new THREE.DirectionalLight(0xffffff, .75); sun.position.set(3000, 8000, 5000); scene.add(sun);
+  const fl = new THREE.DirectionalLight(0xffffff, .3); fl.position.set(-5000, 3000, -3000); scene.add(fl);
+  return W;
+}
+function trolley(parent, x, z, y, mat){ const t = new THREE.Group(); t.position.set(x, 0, z); parent.add(t);
+  box(500, 40, 640, mat, 0, y-20, 0, t); box(460, y-160, 600, mat, 0, (y-160)/2+100, 0, t);
+  [[-200,-270],[200,-270],[-200,270],[200,270]].forEach(p => cyl(55, 50, M.black, p[0], 60, p[1], t, 'x'));
+  box(70, 70, 70, M.black, 0, 20, 330, t); box(70, 70, 70, M.black, 0, 20, -330, t);   // kaki pengunci/docking
+  return t; }
+
+// ================= kerangka simulasi per opsi =================
+function Sim(key, opt){
+  const S = {key};
+  const view = document.getElementById(key+'-view');
+  const renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  view.insertBefore(renderer.domElement, view.firstChild);
+  const scene = new THREE.Scene(); S.scene = scene;
+  const camera = new THREE.PerspectiveCamera(38, 1, 20, 80000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = .08; controls.maxPolarAngle = Math.PI*.495;
+  const W = buildWorld(scene, opt || {}); S.W = W;
+  let grid = null;
+  S.theme = (bg, fc, g1, g2) => { scene.background = bg; W.floorMat.color.copy(fc); if(grid){ scene.remove(grid); grid.geometry.dispose(); } grid = new THREE.GridHelper(16000, 32, g1, g2); grid.position.set(1500,0,0); scene.add(grid); };
+  S.resize = () => { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/Math.max(1,h); camera.updateProjectionMatrix(); };
+  new ResizeObserver(S.resize).observe(view);
+  S.camera = camera; S.controls = controls; S.renderer = renderer; S.view = view;
+  S.setCam = (m) => { view.querySelectorAll('.cams button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cam === m))); const c = S.CAMS[m]; camera.position.set(...c.p); controls.target.set(...c.t); controls.update(); };
+  view.querySelectorAll('.cams button').forEach(b => b.addEventListener('click', () => S.setCam(b.dataset.cam)));
+  // label
+  const lab = document.getElementById(key+'-labels'); S.LBL = [];
+  S.addLabel = (t, p, robot) => { const el = document.createElement('div'); el.className = 'lbl' + (robot ? ' robot' : ''); el.textContent = t; lab.appendChild(el); S.LBL.push({el, p, tun: t==='Mulut tunnel', v:new THREE.Vector3(...p)}); };
+  S.render = () => { controls.update(); renderer.render(scene, camera); const w = view.clientWidth, h = view.clientHeight;
+    W.tun.position.z = SH.tz; S.LBL.forEach(l => { if(l.tun) l.v.z = SH.tz; const v = l.v.clone().project(camera); const vis = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; l.el.hidden = !vis; if(vis){ l.el.style.left = ((v.x+1)/2*w)+'px'; l.el.style.top = ((1-v.y)/2*h)+'px'; } }); };
+  // produk: konveyor + chute (sama di kedua opsi)
+  S.spawn = () => { while(S.T >= S.nextIdx*takt()){ S.prods.push({i:S.nextIdx, st:'conv', tS:S.nextIdx*takt(), m:makeProduct(scene), x:0, y:YU, z:0, rot:0}); S.nextIdx++; } };
+  S.flow = (p) => { if(p.st==='conv'){ const s = VIN*(S.T - p.tS); if(s < S_END){ const q = pathPos(s); p.x = q.x; p.z = q.z; p.rot = q.yaw; p.y = YU; return false; } p.st = 'slide'; p.ts = p.tS + S_END/VIN; }
+    if(p.st==='slide'){ const t = S.T - p.ts; const s = Math.min(SL, VIN*t + 0.5*CH_ACC*t*t); p.x = X_UEND - 90 + s*Math.cos(CH_A); p.y = YU - s*Math.sin(CH_A); p.z = 0; p.rot = 0; return s >= SL - 0.5; }
+    return false; };
+  S.cleanup = () => { for(let i=S.prods.length-1;i>=0;i--){ const p = S.prods[i]; if(p.z > SH.tz + 300 || p.gone){ scene.remove(p.m); S.prods.splice(i,1); } } S.st.placed = S.st.placed.filter(t => t > S.T - 90); };
+  S.vP = vPlate; S.tunnel = (p) => { if(p.st==='plate'){ p.z += S.vP()*S.dt; if(!p.tT && p.z >= SH.tz){ p.tT = S.T; S.st.tun.push(S.T - p.tS); if(S.st.tun.length > 30) S.st.tun.shift(); } } };
+  S.syncProds = () => S.prods.forEach(p => { p.m.position.set(p.x, p.y, p.z); p.m.rotation.y = p.rot; });
+  return S;
+}
+
+// ================= OPSI A: iiwa 14 + loader + nest 5 kantong =================
+function OptionA(){
+  const S = Sim('A', {chute:false}), scene = S.scene;
+  // --- geometri (mm) ---
+  const XN = -100, YN = 1130, PITCH = 125, ZPA = 860, NEST_END = 700, U_EDGE = U_Z1 - 145;
+  const V_IDX = 300, A_IDX = 1500, TI = tMove(PITCH, V_IDX, A_IDX);
+  const X_STOP = XN + TR_L/2 + 2, RAIL_Z = 36;
+  const T_LOAD = (XN - (X_UEND - 90))/VIN, T_OPEN = 0.08, T_FALL = Math.sqrt(2*20/9810), T_SEAT = T_OPEN + T_FALL + 0.02;
+  const HOLD = 0.4;   // produk ke-6, 11, … ditahan di stopper 0,4 s agar sabuk loader tetap tertutup saat robot mengambil
+  const NA = () => SH.n, ZPK = () => PITCH*(NA() + 1)/2;
+  S.vP = () => P*SH.ppm/NA()/60;
+  const tSeat = i => i*takt() + S_END/VIN + T_LOAD + T_SEAT + (i > 0 && i%NA()===0 ? HOLD : 0);
+  const RB = {v:1000, a:2500, rot:135, rotA:400, settle:0.08, grip:0.12};
+  const ARM = {x:470, y:1150, z:560, h1:360, L1:420, L2:400, L3:152, GH:200};
+  const HOV = 95, LIFT = 70, STROKE = 20;
+  // --- loader: 2 sabuk bulat di bawah rim tatakan + side guide + stopper rendah ---
+  const ld = new THREE.Group(); scene.add(ld);
+  const rails = [1,-1].map(s => { const g = new THREE.Group(); ld.add(g); cyl(3, X_STOP - X_UEND, M.uconv, (X_UEND + X_STOP)/2, YU-3, s*RAIL_Z, g, 'x');
+    cyl(14, 12, M.steelD, X_UEND+10, YU-14, s*RAIL_Z, g, 'z'); cyl(14, 12, M.steelD, X_STOP-6, YU-14, s*RAIL_Z, g, 'z'); return {g, s}; });
+  const XG1 = XN - 30;   // side guide berhenti sebelum zona finger
+  [1,-1].forEach(s => { box(XG1 - X_UEND + 20, 40, 4, M.ss, (X_UEND + XG1)/2 - 10, YU+24, s*(TR_W/2 + 4), ld);
+    const fl = box(80, 40, 4, M.ss, X_UEND - 30, YU+24, s*(TR_W/2 + 20), ld); fl.rotation.y = -s*0.4; });
+  box(10, 5, 70, M.rej, X_STOP + 5, YU+2.5, 0, ld);                         // stopper PU 5 mm: hanya menyentuh tatakan
+  box(40, 60, 160, M.grey, X_STOP + 40, YU-20, 0, ld);                       // silinder buka-tutup sabuk
+  // --- nest (pocket conveyor) ---
+  const nest = new THREE.Group(); scene.add(nest);
+  const z0 = -90; box(230, 10, NEST_END - z0, M.nest, XN, YN-15, (z0 + NEST_END)/2, nest);
+  cyl(20, 240, M.steelD, XN, YN-30, z0, nest, 'x'); cyl(20, 240, M.steelD, XN, YN-30, NEST_END, nest, 'x');
+  box(240, 50, 50, M.steel, XN, YN-60, z0, nest); box(240, 50, 50, M.steel, XN, YN-60, NEST_END, nest);
+  [z0, NEST_END].forEach(z => { box(XN + 115 + 440, 40, 40, M.steel, (XN + 115 - 440)/2, YN-60, z, nest); box(40, YN-80, 40, M.steel, -440, (YN-80)/2, z, nest); });
+  box(180, 110, 140, M.grey, -330, YN-60, z0 - 30, nest);                     // servo index
+  const rejT = box(420, 6, 90, M.rej, XN - 190, YN-45, NEST_END - 20, nest); rejT.rotation.z = -0.2;   // reject keluar lane
+  const pockets = []; for(let k=0;k<9;k++){ const g = new THREE.Group(); nest.add(g); box(170, 10, 50, M.flight, XN, YN-5, 0, g);
+    [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([a,b]) => box(8, 22, 8, M.flight, XN + a*(TR_L/2 + 4), YN+1, b*(TR_W/2 + 4), g)); pockets.push(g); }
+  // --- robot iiwa ---
+  const rob = new THREE.Group(); scene.add(rob);
+  trolley(rob, ARM.x+330, ARM.z, ARM.y-120, M.blue); box(560, 40, 300, M.blue, ARM.x+70, ARM.y-20, ARM.z, rob);
+  cyl(95, 120, M.orange, ARM.x, ARM.y+60, ARM.z, rob);
+  const J = {l1:linkMesh(rob,80,M.orange), l2:linkMesh(rob,72,M.orange), l3:linkMesh(rob,64,M.orange), l4:linkMesh(rob,50,M.grey)};
+  ['s','e','w'].forEach((k,i) => { J[k] = new THREE.Mesh(new THREE.SphereGeometry([92,80,66][i], 24, 16), M.grey); rob.add(J[k]); });
+  // gripper: 5 pasang finger pendek, berselang-seling (sisi +z di x+45, sisi −z di x−45) agar 2 finger tidak berebut 1 celah
+  const grip = new THREE.Group(); scene.add(grip);
+  cyl(60, 30, M.steelD, 0, ARM.GH-15, 0, grip); box(90, 40, 640, M.steelD, 0, ARM.GH-50, 0, grip);
+  const fingers = [];
+  for(let j=0;j<5;j++){ const dz = PITCH*(2-j); [1,-1].forEach(s => { const g = new THREE.Group(); grip.add(g); g.userData = {j, dz}; const fx = -s*45;
+      box(60, 140, 4, M.steel, fx, 64, dz + s*44, g); box(60, 4, 10, M.steel, fx, -3, dz + s*39, g); box(60, 16, 30, M.steel, fx, 150, dz + s*44, g); fingers.push({g, s, j, dz}); }); }
+  S.CAMS = {iso:{p:[2700,2700,-2200], t:[0,1000,500]}, top:{p:[100,5200,420.1], t:[100,0,420]}, close:{p:[1150,1800,-350], t:[-60,1100,420]}};
+  S.addLabel('Conveyor U (gambar)', [-1450, 1400, 570]); S.addLabel('Loader + stopper', [X_UEND+80, 1300, -60]);
+  S.addLabel('Nest 4/5 kantong', [XN-250, 1260, 250]); S.addLabel('iiwa 14 di trolley', [ARM.x+330, 1900, ARM.z], true);
+  S.addLabel('Mulut tunnel', [-580, 2350, SH.tz]); S.addLabel('Filling', [XF+300, 1900, U_Z1]);
+  // --- jadwal ---
+  function mAt(t){ let i = Math.floor((t - tSeat(0))/takt()); if(i < 0) return 0; if(t < tSeat(i)) i--; if(i < 0) return 0; return i + trapPos(t - tSeat(i), PITCH, V_IDX, A_IDX)/PITCH; }
+  const pocketZ = (k, t) => PITCH*(mAt(t) - k);
+  const vL = () => Math.min(SH.vA, RB.v);
+  const tDn = () => tMove(HOV, RB.v, RB.a), tUp = () => tMove(LIFT, vL(), RB.a), tDn2 = () => tMove(YN + LIFT - YP - 6, vL(), RB.a);
+  const tReady = g => tSeat(NA()*g + NA() - 1) + TI;
+  const tLatest = g => tSeat(NA()*g + NA()) - T_SEAT - (tDn() + RB.grip + tUp());
+  let HOVER = {x:XN, y:YN+HOV, z:375, yaw:0};
+  let R, tPlace0;
+  const plateC = (g, t) => ZPA + S.vP()*(t - (tPlace0 + g*NA()*takt()));
+  let UPP = {x:XN, y:YN+LIFT, z:375, yaw:0};
+  function tMv(a, b){ return Math.max(tMove(Math.hypot(a.x-b.x, a.z-b.z), vL(), RB.a), tMove(90, RB.rot, RB.rotA)) + RB.settle; }
+  function plan(g, tS){ const tgt = {x:LANE, y:YN+LIFT, z:ZPA, yaw:Math.PI/2}; let tm = 0;
+    for(let k=0;k<3;k++){ tm = tMv(UPP, tgt); tgt.z = plateC(g, tS + tm + tDn2()) - S.vP()*tDn2(); } return {tgt, tm}; }
+  function go(s, d, to){ R.st = s; R.t = 0; R.d = d; R.from = {...R.pose}; R.to = to || null; }
+  S.grip = grip; S.getR = () => R;
+  S.reset = () => { if(S.prods) S.prods.forEach(p => scene.remove(p.m));
+    S.T = 0; S.prods = []; S.nextIdx = 0; S.st = {cyc:[], miss:0, placed:[], tun:[], gapN:Infinity, gapU:Infinity};
+    HOVER = {x:XN, y:YN+HOV, z:ZPK(), yaw:0}; UPP = {x:XN, y:YN+LIFT, z:ZPK(), yaw:0};
+    tPlace0 = 0; const tm0 = tMv(UPP, {x:LANE, z:ZPA - S.vP()*tDn2()});
+    tPlace0 = tReady(0) + tDn() + RB.grip + tUp() + tm0 + tDn2();
+    R = {st:'READY', t:0, d:0, pose:{...HOVER}, jaw:1, g:0, held:[], c0:0, reach:0, reachMax:0, rail:0}; };
+  S.step = (dt) => { S.dt = dt; S.T += dt; const T = S.T; S.spawn();
+    if(R.st==='READY' && T >= tReady(R.g)){
+      if(T <= tLatest(R.g)){ R.c0 = T; go('DOWN', tDn(), {...HOVER, y:YN}); }
+      else { S.st.miss += 5; R.g++; } }
+    let railOpen = 0;
+    for(const p of S.prods){
+      if(p.st==='conv'){ const s = VIN*(T - p.tS); if(s < S_END){ const q = pathPos(s); p.x = q.x; p.z = q.z; p.rot = q.yaw; p.y = YU; } else { p.st = 'load'; } }
+      if(p.st==='load'){ const x = X_UEND - 90 + VIN*(T - p.tS - S_END/VIN); p.x = Math.min(XN, x); p.y = YU; p.z = 0; p.rot = 0; if(T >= tSeat(p.i) - T_SEAT){ p.st = 'drop'; p.td = T; } }
+      if(p.st==='drop'){ const t = T - p.td; railOpen = Math.max(railOpen, Math.min(1, t/T_OPEN)); const tf = Math.max(0, t - T_OPEN);
+        p.x = XN; p.z = pocketZ(p.i, T); p.y = YU - Math.min(20, 0.5*9810*tf*tf); if(t >= T_SEAT){ p.st = 'nest'; } }
+      if(p.st==='drop' || (p.st==='nest' && T - p.td < 0.3)) railOpen = Math.max(railOpen, p.st==='nest' ? 1 - (T - p.td - T_SEAT)/(0.3 - T_SEAT) : railOpen);
+      if(p.st==='nest'){ p.x = XN; p.y = YN; p.z = pocketZ(p.i, T); p.rot = 0; if(p.z > NEST_END - 50){ p.st = 'rej'; p.vx = 0; } }
+      if(p.st==='rej'){ p.vx -= 2000*dt; p.x += p.vx*dt; p.y = YN - 40 + 0.2*(p.x - XN); p.z = NEST_END - 20; p.rot = 0; if(p.x < -560) p.gone = true; }
+      S.tunnel(p);
+    }
+    R.rail = railOpen;
+    R.t += dt; const f = R.d > 0 ? Math.min(1, R.t/R.d) : 1, e = ease(f);
+    switch(R.st){
+      case 'READY': R.pose = {...HOVER}; R.jaw = 1; break;
+      case 'DOWN': R.pose = lerpPose(R.from, R.to, e, 0); if(f >= 1) go('CLOSE', RB.grip); break;
+      case 'CLOSE': R.jaw = 1 - e; if(f >= 1){ R.held = S.prods.filter(p => p.st==='nest' && Math.floor(p.i/NA())===R.g); R.held.forEach(p => { p.st = 'held'; p.j = p.i%NA(); }); go('UP', tUp(), {...UPP}); } break;
+      case 'UP': R.pose = lerpPose(R.from, R.to, e, 0); if(f >= 1){ const pl = plan(R.g, T); go('MOVE', pl.tm, pl.tgt); } break;
+      case 'MOVE': R.pose = lerpPose(R.from, R.to, e, 0); if(f >= 1) go('PLACE', tDn2(), {...R.pose, y:YP+6}); break;
+      case 'PLACE': R.pose = lerpPose(R.from, R.to, e, 0); R.pose.z = R.from.z + S.vP()*R.t;
+        if(f >= 1){ R.reachMax = Math.max(R.reachMax, R.reach); const z = R.pose.z; S.st.gapN = Math.min(S.st.gapN, z - TR_L/2 - NEST_END - 20);
+          S.st.gapU = Math.min(S.st.gapU, U_EDGE - (z + S.vP()*RB.grip + TR_L/2)); go('OPEN', RB.grip); } break;
+      case 'OPEN': R.pose.z += S.vP()*dt; R.jaw = e;
+        if(f >= 1){ R.held.forEach(p => { p.st = 'plate'; p.y = YP + 0.5; S.st.placed.push(T); }); R.held = []; go('LIFT', tMove(YN + HOV - YP, RB.v, RB.a), {...R.pose, y:YN+HOV}); } break;
+      case 'LIFT': R.pose = lerpPose(R.from, R.to, e, 0); if(f >= 1){ go('RETURN', Math.max(tMove(Math.hypot(R.pose.x - XN, R.pose.z - ZPK()), RB.v, RB.a), tMove(90, RB.rot, RB.rotA)) + RB.settle, {...HOVER}); } break;
+      case 'RETURN': R.pose = lerpPose(R.from, R.to, e, 0); if(f >= 1){ S.st.cyc.push(T - R.c0); if(S.st.cyc.length > 12) S.st.cyc.shift(); R.g++; go('READY', 0); } break;
+    }
+    R.held.forEach(p => { const dz = PITCH*((NA()-1)/2 - p.j); p.x = R.pose.x + Math.sin(R.pose.yaw)*dz; p.z = R.pose.z + Math.cos(R.pose.yaw)*dz; p.y = R.pose.y; p.rot = R.pose.yaw; });
+    S.cleanup(); R.reach = applyPose(); };
+  function applyPose(){ const s = armIK(ARM, R.pose), B = new THREE.Vector3(ARM.x, ARM.y+120, ARM.z), F = new THREE.Vector3(s.W.x, s.W.y - ARM.L3, s.W.z);
+    place(J.l1, B, s.S); place(J.l2, s.S, s.E); place(J.l3, s.E, s.W); place(J.l4, s.W, F); J.s.position.copy(s.S); J.e.position.copy(s.E); J.w.position.copy(s.W);
+    grip.position.set(F.x, F.y - ARM.GH, F.z); return s.reach; }
+  S.sync = () => { S.syncProds();
+    const m = mAt(S.T); let n = 0; for(let k = Math.floor(m - 6); n < pockets.length; k++){ const z = PITCH*(m - k); const pg = pockets[n++]; pg.position.z = z; pg.visible = z > z0 + 20 && z < NEST_END - 10; }
+    rails.forEach(r => r.g.position.z = r.s*14*R.rail);
+    const g0 = Math.floor((S.T - tPlace0)/(NA()*takt())) - 8;
+    S.W.plates.forEach((mm,k) => { mm.position.z = plateC(g0 + k, S.T); mm.visible = mm.position.z > -3600 && mm.position.z < SH.tz + 300; });
+    S.W.idle.forEach((mm,k) => { mm.position.z = -3400 + k*P; mm.visible = mm.position.z < SH.tz + 300; });
+    R.reach = applyPose(); grip.rotation.y = R.pose.yaw; fingers.forEach(fi => { fi.g.visible = fi.j < NA(); fi.g.position.z = PITCH*((NA()-1)/2 - fi.j) - fi.dz + fi.s*STROKE*R.jaw; }); S.W.star.rotation.z = -S.T*0.5; };
+  const SIDX = {DOWN:3, CLOSE:3, UP:4, MOVE:4, PLACE:4, OPEN:5, LIFT:6, RETURN:6};
+  const NAMES = ['Produk ke loader, berhenti di stopper','Sabuk membuka, turun 20 mm ke kantong','Nest index 125 mm','Gripper turun, finger menutup di rim tatakan','Angkat 70 mm, putar 90° sambil bergeser, turun ke plate','Finger membuka 6 mm di atas plate','Kembali / menunggu 5 produk'];
+  S.status = () => { const T = S.T; let s = SIDX[R.st];
+    if(R.st==='READY'){ const i = Math.floor((T - tSeat(0))/takt()), ph = T - tSeat(Math.max(0,i)); const ld = S.prods.some(p => p.st==='load'), dr = S.prods.some(p => p.st==='drop');
+      s = dr ? 1 : (ph >= 0 && ph < TI) ? 2 : ld ? 0 : 6; }
+    stepsOn('A', s, NAMES[s], 7);
+    const av = NA()*takt(), cy = S.st.cyc, avg = cy.length ? cy.reduce((a,b)=>a+b,0)/cy.length : NaN, mx = cy.length ? Math.max(...cy) : NaN;
+    setN('A-cyc', fmt(mx, 2) + ' / ' + fmt(av, 2) + ' <small>s</small>', mx > av ? 'bad' : mx > av*0.85 ? 'warn' : '');
+    const u = avg/av*100; setN('A-util', fmt(u, 0) + ' <small>%</small>', u > 100 ? 'bad' : u > 85 ? 'warn' : '');
+    setN('A-miss', String(S.st.miss), S.st.miss ? 'bad' : '');
+    setN('A-out', fmt(rate(S), 1) + ' <small>ppm</small>');
+    const gn = S.st.gapN, gu = S.st.gapU; setN('A-gap', fmt(gn, 0) + ' / ' + fmt(gu, 0) + ' <small>mm</small>', Math.min(gn, gu) < 20 ? 'bad' : Math.min(gn, gu) < 30 ? 'warn' : '');
+    setN('A-fng', '12 / 17 <small>mm</small>');
+    const tn = S.st.tun.length ? Math.max(...S.st.tun) : NaN; setN('A-tun', fmt(tn, 0) + ' <small>s</small>', tn > 60 ? 'bad' : tn > 50 ? 'warn' : '');
+    const rm = R.reachMax*100; setN('A-reach', fmt(rm, 0) + ' <small>%</small>', rm > 97 ? 'bad' : rm > 90 ? 'warn' : '');
+    pill('A-pill', S.st.miss > 0 || mx > av ? 'bad' : mx > av*0.85 ? 'warn' : 'ok', tn);
+    $('T-avA').textContent = fmt(av, 2) + ' s (' + NA() + ' produk)'; $('T-mvA').textContent = fmt(SH.ppm/NA(), 1) + ' / menit (1 per plate)'; $('T-tunA').textContent = fmt(Math.max(...S.st.tun), 0) + ' s'; $('T-plA').textContent = fmt(SH.ppm/NA(), 2) + ' plate/min'; $('T-cyA').textContent = fmt(mx, 2) + ' s'; };
+  return S;
+}
+
+// ================= OPSI B: KR AGILUS HM, tangkap per produk =================
+function OptionB(){
+  const S = Sim('B'), scene = S.scene; S.vP = () => P*SH.ppm/SH.n/60;
+  const RB = {name:'KR AGILUS HM', v:3000, a:12000, rot:490, rotA:4000, settle:0.03, grip:0.10};
+  const ARM = {x:650, y:950, z:-80, h1:400, L1:560, L2:515, L3:110, GH:160};
+  const CP = {x:CATCH.x, y:CATCH.y, z:CATCH.z, yaw:0}; let ZC = 0; S.setZC = v => ZC = v;
+  const rob = new THREE.Group(); scene.add(rob);
+  trolley(rob, ARM.x+200, ARM.z, ARM.y, M.ss);
+  cyl(120, 120, M.white, ARM.x, ARM.y+60, ARM.z, rob); cyl(100, 220, M.white, ARM.x, ARM.y+230, ARM.z, rob);
+  const J = {l1:linkMesh(rob,70,M.white), l2:linkMesh(rob,58,M.white), l3:linkMesh(rob,46,M.white), l4:linkMesh(rob,36,M.grey)};
+  ['s','e','w'].forEach((k,i) => { J[k] = new THREE.Mesh(new THREE.CylinderGeometry([90,72,56][i],[90,72,56][i],[170,140,110][i],24), M.white); J[k].rotation.x = Math.PI/2; rob.add(J[k]); });
+  const grip = new THREE.Group(); scene.add(grip);
+  cyl(50, 26, M.steelD, 0, ARM.GH-13, 0, grip); box(90, 34, 150, M.steelD, 0, ARM.GH-45, 0, grip);
+  const fingers = [];
+  [1,-1].forEach(s => { const g = new THREE.Group(); grip.add(g); box(160, 100, 3, M.steel, 0, 62, s*48, g); box(150, 3, 10, M.steel, 0, 1.5, s*43, g); box(30, 30, 14, M.steel, 0, 120, s*48, g); fingers.push({g, s}); });
+  box(4, 70, 84, M.steel, 96, 40, 0, grip);   // stopper di ujung gripper
+  S.CAMS = {iso:{p:[2700,2700,-2200], t:[0,1000,400]}, top:{p:[300,6500,300.1], t:[300,0,300]}, close:{p:[1400,1800,1500], t:[0,1050,0]}};
+  S.addLabel('Conveyor U (gambar)', [-1450, 1400, 570]); S.addLabel('Chute 15°', [CATCH.x-120, 1300, -120]);
+  S.addLabel('KR AGILUS HM di trolley', [ARM.x+200, 1900, ARM.z], true); S.addLabel('Mulut tunnel', [-580, 2350, SH.tz]); S.addLabel('Filling', [XF+300, 1900, U_Z1]);
+  let R, tPlate0;
+  const NB = () => SH.n; const slotFor = i => ({g:Math.floor(i/NB()), j:i%NB(), x:LANE + (i%NB() - (NB()-1)/2)*125});
+  const plateC = (g, t) => ZC + S.vP()*(t - (tPlate0 + (NB()*g + (NB()-1)/2)*takt()));
+  function planMove(i, tS){ const sl = slotFor(i), vL = Math.min(SH.vB, RB.v); const tgt = {x:sl.x, y:YP+0.5, z:ZC, yaw:Math.PI/2}; let tm = 0;
+    for(let k=0;k<3;k++){ tm = Math.max(tMove(dist3(CP, tgt) + 60, vL, RB.a), tMove(90, RB.rot, RB.rotA)) + RB.settle; tgt.z = plateC(sl.g, tS + tm); } return {tgt, tm}; }
+  function go(s, d, to){ R.st = s; R.t = 0; R.d = d; R.from = {...R.pose}; R.to = to || null; }
+  S.reset = () => { if(S.prods) S.prods.forEach(p => scene.remove(p.m)); S.T = 0; S.prods = []; S.nextIdx = 0; ZC = SH.zb; tPlate0 = T_ARRIVE + RB.grip + tMove(Math.hypot(CATCH.x - LANE, ZC) + 60, Math.min(SH.vB, RB.v), RB.a);
+    S.st = {cyc:[], miss:0, placed:[], tun:[]}; R = {st:'READY', t:0, d:0, pose:{...CP}, jaw:1, cur:null, c0:0, reach:0, reachMax:0}; };
+  S.step = (dt) => { S.dt = dt; S.T += dt; const T = S.T; S.spawn();
+    for(const p of S.prods){
+      if(S.flow(p)){ if(R.st==='READY'){ p.st = 'held'; R.cur = p; R.c0 = T; go('CLOSE', RB.grip); } else { p.st = 'miss'; p.vy = 0; p.vx = 700; S.st.miss++; } }
+      if(p.st==='miss'){ p.vy -= 9810*dt; p.x += p.vx*dt; p.y = Math.max(YP + 0.5, p.y + p.vy*dt); p.rot += dt*3; if(p.y <= YP + 1) p.st = 'missed'; }
+      if(p.st==='missed'){ p.z += S.vP()*dt; }
+      S.tunnel(p);
+    }
+    R.t += dt; const f = R.d > 0 ? Math.min(1, R.t/R.d) : 1, e = ease(f);
+    switch(R.st){
+      case 'READY': R.pose = {...CP}; R.jaw = 1; break;
+      case 'CLOSE': R.jaw = 1 - e; if(f >= 1){ const pl = planMove(R.cur.i, T); go('MOVE', pl.tm, pl.tgt); } break;
+      case 'MOVE': R.pose = lerpPose(R.from, R.to, e, 30); if(f >= 1){ R.reachMax = Math.max(R.reachMax, R.reach); go('OPEN', RB.grip); } break;
+      case 'OPEN': R.pose.z += S.vP()*dt; R.jaw = e;
+        if(f >= 1){ R.cur.st = 'plate'; R.cur.rot = Math.PI/2; S.st.placed.push(T); R.cur = null;
+          go('RETURN', Math.max(tMove(dist3(R.pose, CP) + 60, RB.v, RB.a), tMove(90, RB.rot, RB.rotA)) + RB.settle, {...CP}); } break;
+      case 'RETURN': R.pose = lerpPose(R.from, R.to, e, 40); if(f >= 1){ S.st.cyc.push(T - R.c0); if(S.st.cyc.length > 30) S.st.cyc.shift(); go('READY', 0); } break;
+    }
+    if(R.cur && R.st!=='READY'){ const p = R.cur; p.x = R.pose.x; p.y = R.pose.y; p.z = R.pose.z; p.rot = R.pose.yaw; }
+    S.cleanup(); R.reach = applyPose(); };
+  function applyPose(){ const s = armIK(ARM, R.pose), B = new THREE.Vector3(ARM.x, ARM.y+340, ARM.z), F = new THREE.Vector3(s.W.x, s.W.y - ARM.L3, s.W.z);
+    place(J.l1, B, s.S); place(J.l2, s.S, s.E); place(J.l3, s.E, s.W); place(J.l4, s.W, F);
+    const yaw = Math.atan2(s.W.x - ARM.x, s.W.z - ARM.z); [['s',s.S],['e',s.E],['w',s.W]].forEach(([k,v]) => { J[k].position.copy(v); J[k].quaternion.setFromEuler(new THREE.Euler(0, yaw, Math.PI/2, 'YXZ')); });
+    grip.position.set(F.x, F.y - ARM.GH, F.z); return s.reach; }
+  S.sync = () => { S.syncProds(); const g0 = Math.floor((S.T - tPlate0)/(NB()*takt())) - 8;
+    S.W.plates.forEach((mm,k) => { mm.position.z = plateC(g0 + k, S.T); mm.visible = mm.position.z > -3600 && mm.position.z < SH.tz + 300; });
+    S.W.idle.forEach((mm,k) => { mm.position.z = -3400 + k*P; mm.visible = mm.position.z < SH.tz + 300; });
+    R.reach = applyPose(); grip.rotation.y = R.pose.yaw; fingers.forEach(fi => fi.g.position.z = fi.s*7*R.jaw); S.W.star.rotation.z = -S.T*0.5; };
+  const SIDX = {READY:0, CLOSE:1, MOVE:2, OPEN:3, RETURN:4};
+  const NAMES = ['Gripper siap di ujung chute','Produk masuk, finger menutup','Arahkan ke plate + putar 90°','Finger membuka di plate','Kembali ke chute'];
+  S.status = () => { const s = SIDX[R.st]; stepsOn('B', s, NAMES[s], 5);
+    const tk = takt(), cy = S.st.cyc, avg = cy.length ? cy.reduce((a,b)=>a+b,0)/cy.length : NaN, mx = cy.length ? Math.max(...cy) : NaN;
+    setN('B-cyc', fmt(avg, 2) + ' / ' + fmt(tk, 2) + ' <small>s</small>', avg > tk ? 'bad' : avg > tk*0.85 ? 'warn' : '');
+    const u = avg/tk*100; setN('B-util', fmt(u, 0) + ' <small>%</small>', u > 100 ? 'bad' : u > 85 ? 'warn' : '');
+    setN('B-miss', String(S.st.miss), S.st.miss ? 'bad' : '');
+    setN('B-out', fmt(rate(S), 1) + ' <small>ppm</small>');
+    setN('B-mpm', fmt(SH.ppm, 0) + ' <small>/ menit</small>');
+    setN('B-win', fmt(mx, 2) + ' / ' + fmt(tk, 2) + ' <small>s</small>', mx > tk ? 'bad' : mx > tk*0.9 ? 'warn' : '');
+    const tn = S.st.tun.length ? Math.max(...S.st.tun) : NaN; setN('B-tun', fmt(tn, 0) + ' <small>s</small>', tn > 60 ? 'bad' : tn > 50 ? 'warn' : '');
+    const rm = R.reachMax*100; setN('B-reach', fmt(rm, 0) + ' <small>%</small>', rm > 97 ? 'bad' : rm > 90 ? 'warn' : '');
+    pill('B-pill', S.st.miss > 0 || mx > tk ? 'bad' : mx > tk*0.9 ? 'warn' : 'ok', tn);
+    $('T-avB').textContent = fmt(tk, 2) + ' s (1 produk)'; $('T-tunB').textContent = fmt(Math.max(...S.st.tun), 0) + ' s'; $('T-plB').textContent = fmt(SH.ppm/SH.n, 2) + ' plate/min'; $('T-cyB').textContent = fmt(mx, 2) + ' s'; };
+  return S;
+}
+
+// ================= UI bersama =================
+const $ = id => document.getElementById(id);
+const fmt = (n, d) => isFinite(n) ? n.toFixed(d==null?1:d).replace('.', ',') : '–';
+function setN(id, html, cls){ const el = $(id); el.innerHTML = html; el.style.color = cls==='bad' ? 'var(--bad)' : cls==='warn' ? 'var(--warn)' : ''; }
+function rate(S){ const p = S.st.placed; if(p.length < 6) return NaN; const tl = p[p.length-1], n = p.filter(t => t < tl).length; return n*60/(tl - p[0]); }
+const PILLTXT = {ok:'Terkejar', warn:'Terkejar, margin tipis', bad:'Tidak terkejar, produk lolos'};
+function pill(id, c, tn){ const el = $(id); if(c !== 'bad' && tn > 60){ el.className = 'pill bad'; el.textContent = 'Terkejar, tapi filling → tunnel > 60 s'; return; } el.className = 'pill ' + c; el.textContent = PILLTXT[c]; }
+const lastS = {};
+function stepsOn(k, s, name, n){ if(lastS[k] === s) return; lastS[k] = s; document.querySelectorAll('#'+k+'-steps li').forEach((li,i) => li.classList.toggle('on', i===s)); $(k+'-phK').textContent = 'Langkah ' + (s+1) + '/' + n; $(k+'-phV').textContent = name; }
+
+const sims = [OptionA(), OptionB()];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function applyTheme(){ const bg = new THREE.Color(css('--scene')), fc = new THREE.Color(css('--floor')), g1 = new THREE.Color(css('--grid1')), g2 = new THREE.Color(css('--grid2')); sims.forEach(s => s.theme(bg, fc, g1, g2)); }
+applyTheme();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch(e){}
+new MutationObserver(applyTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme','class']});
+
+function warm(s){ s.reset(); for(let i=0;i<4800;i++) s.step(0.025); s.sync(); s.status(); }
+function restartAll(){ sims.forEach(warm); }
+let playing = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+$('play').textContent = playing ? 'Jeda' : 'Jalankan';
+$('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'Jeda' : 'Jalankan'; });
+$('simspeed').addEventListener('change', e => SH.speed = +e.target.value);
+$('reset').addEventListener('click', restartAll);
+function bind(id, key, out, only){ const el = $(id); const u = () => { SH[key] = +el.value; $(id+'O').textContent = out(+el.value); }; el.addEventListener('input', u);
+  el.addEventListener('change', () => (only ? [only] : sims).forEach(warm)); u(); }
+bind('ppm', 'ppm', v => v + ' ppm', null);
+bind('vA', 'vA', v => v + ' mm/s', sims[0]);
+bind('vB', 'vB', v => v + ' mm/s', sims[1]);
+bind('zb', 'zb', v => v + ' mm', sims[1]);
+function setN_(n){ SH.n = n; $('n4').setAttribute('aria-pressed', String(n===4)); $('n5').setAttribute('aria-pressed', String(n===5)); sims.forEach(warm); }
+$('n4').addEventListener('click', () => setN_(4)); $('n5').addEventListener('click', () => setN_(5));
+bind('tz', 'tz', v => v.toLocaleString('id-ID') + ' mm', null);
+sims.forEach(s => { s.resize(); s.setCam('iso'); });
+restartAll();
+window.__sims = sims; window.SH_set = (zb, vb, n) => { SH.zb = zb; SH.vB = vb; SH.n = n || 5; };
+let last = performance.now(), acc = 0;
+function frame(now){ const dt = Math.min(.05, (now-last)/1000); last = now;
+  if(playing){ sims.forEach(s => { let r = dt*SH.speed; while(r > 0){ const h = Math.min(r, .01); s.step(h); r -= h; } s.sync(); }); }
+  sims.forEach(s => s.render());
+  acc += dt; if(acc > .25){ acc = 0; sims.forEach(s => s.status()); } requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
