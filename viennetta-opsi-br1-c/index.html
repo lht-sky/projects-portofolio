@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viennetta Scope 1 · Opsi B' vs Opsi C</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: dua simulasi berdampingan (viewport + KPI per opsi), kontrol bersama di bawah; menumpuk di layar sempit */
+:root{
+  --bg:#eceeea; --surface:#f7f8f5; --fg:#1c2220; --muted:#5b6560; --line:#d3d8d3;
+  --accent:#e2600f; --ok:#2b8a3e; --warn:#b97400; --bad:#c62828;
+  --scene:#dde3df; --floor:#cfd6d1; --grid1:#9ea9a3; --grid2:#bcc5c0; --chip:#e6e9e4;
+  --f-ui:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121614; --surface:#1a201d; --fg:#e4e9e5; --muted:#9aa59f; --line:#2c3531;
+    --accent:#ff7a2e; --ok:#5cc26f; --warn:#e2a23a; --bad:#ef6a5e;
+    --scene:#171c1a; --floor:#1f2623; --grid1:#3a4540; --grid2:#2a332f; --chip:#232a27; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121614; --surface:#1a201d; --fg:#e4e9e5; --muted:#9aa59f; --line:#2c3531;
+  --accent:#ff7a2e; --ok:#5cc26f; --warn:#e2a23a; --bad:#ef6a5e;
+  --scene:#171c1a; --floor:#1f2623; --grid1:#3a4540; --grid2:#2a332f; --chip:#232a27; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-ui);font-size:14px;line-height:1.45;
+  padding:12px max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px))}
+.bar{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:10px}
+.bar h1{font-size:18px;font-weight:600;margin:0;text-wrap:balance}
+.bar .sub{color:var(--muted);font-size:13px}
+.ctlbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.vhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.vhead h2{font-size:15px;font-weight:600;margin:0}
+.vhead .tag{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.vhead .pill{margin-left:auto}
+.view{position:relative;height:min(52vh,520px);min-height:320px;border-radius:10px;overflow:hidden;background:var(--scene);border:1px solid var(--line)}
+.view canvas{display:block;width:100%;height:100%;touch-action:none}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;transform:translate(-50%,-100%);font-size:11px;font-family:var(--f-mono);white-space:nowrap;padding:2px 6px;border-radius:4px;
+  background:color-mix(in srgb,var(--surface) 85%,transparent);color:var(--fg);border:1px solid var(--line)}
+.lbl.robot{border-color:var(--accent);color:var(--accent)}
+.phase{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);background:color-mix(in srgb,var(--surface) 90%,transparent);border:1px solid var(--line);border-radius:8px;padding:6px 10px;pointer-events:none}
+.phase .k{font-family:var(--f-mono);font-size:10.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.phase .v{font-size:13.5px;font-weight:600}
+.cams{position:absolute;left:10px;bottom:10px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 20px)}
+button,select{font:inherit;font-size:12.5px;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover,select:hover{border-color:var(--muted)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--fg);color:var(--surface);border-color:var(--fg)}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.sec h3{font-size:11.5px;font-weight:600;margin:0;color:var(--muted);letter-spacing:.07em;text-transform:uppercase}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kpi{background:var(--chip);border-radius:7px;padding:7px 9px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.kpi .l{font-size:11px;color:var(--muted)}
+.kpi .n{font-family:var(--f-mono);font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.kpi .n small{font-size:11px;color:var(--muted);font-weight:400}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;color:#fff}
+.pill.ok{background:var(--ok)}.pill.warn{background:var(--warn)}.pill.bad{background:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;font-size:12.5px;min-width:220px;flex:1}
+.ctl output{font-family:var(--f-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ctl input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+ol.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px;counter-reset:st}
+ol.steps li{counter-increment:st;display:grid;grid-template-columns:22px 1fr;gap:6px;align-items:baseline;padding:3px 6px;border-radius:6px;font-size:12.5px}
+ol.steps li::before{content:counter(st);font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+ol.steps li.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.note{font-size:12.5px;color:var(--muted);margin:0}
+.note b{color:var(--fg);font-weight:500}
+ul.note{padding-left:16px;display:flex;flex-direction:column;gap:4px}
+.bottom{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+table.cmpt{border-collapse:collapse;font-size:12.5px;width:100%}
+table.cmpt th,table.cmpt td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.cmpt th{color:var(--muted);font-weight:500;font-size:11.5px}
+table.cmpt td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+@media (max-width:1100px){ .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:860px){ .cmp,.bottom{grid-template-columns:minmax(0,1fr)} }
+.gbtn{margin-left:auto}
+.vhead .gbtn + .pill{margin-left:0}
+dialog#gdlg{width:min(1080px,94vw);max-height:92vh;border:1px solid var(--line);border-radius:12px;padding:0;background:var(--surface);color:var(--fg)}
+dialog#gdlg::backdrop{background:rgba(0,0,0,.45)}
+.dhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.dhead h2{font-size:15px;font-weight:600;margin:0}
+.dhead #gClose{margin-left:auto}
+.dbody{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;padding:12px 14px}
+.gview{position:relative;height:min(62vh,560px);min-height:320px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--scene)}
+.gview canvas{display:block;width:100%;height:100%;touch-action:none}
+.dbody .kv{display:grid;grid-template-columns:1fr auto;gap:5px 10px;font-size:12.5px;background:var(--chip);border-radius:8px;padding:10px 12px}
+.dbody .kv span:nth-child(even){font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:right}
+@media (max-width:860px){.dbody{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Viennetta Scope 1 · Opsi B' dan Opsi C berdampingan</h1>
+  <span class="sub">B': conveyor lurus dari filling, robot menata 1 per 1 · C: CV filling tetap → CV ber-cleat tegak lurus (intermittent: index + lompat), robot ambil 4/5 sekaligus</span>
+</header>
+
+<div class="ctlbar">
+  <div class="row" role="group" aria-label="Produk per plate">
+    <span style="font-size:12.5px">Produk per plate</span>
+    <button id="n4" type="button" aria-pressed="false">4</button><button id="n5" type="button" aria-pressed="true">5</button>
+  </div>
+  <div class="row">
+    <button id="play" type="button">Jeda</button>
+    <select id="simspeed" aria-label="Kecepatan simulasi"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+    <button id="reset" type="button">Ulang</button>
+  </div>
+  <div class="ctl"><label for="ppm">Output filling</label><output id="ppmO">41 ppm</output><input type="range" id="ppm" min="40" max="44" step="1" value="41"></div>
+  <div class="ctl"><label for="zt">As conveyor → muka dinding tunnel</label><output id="ztO">340 mm</output><input type="range" id="zt" min="250" max="900" step="10" value="340"></div>
+  <div class="ctl"><label for="vB">Opsi B' · kecepatan bawa</label><output id="vBO">1600 mm/s</output><input type="range" id="vB" min="300" max="2000" step="100" value="1600"></div>
+  <div class="ctl"><label for="aB">Opsi B' · akselerasi bawa</label><output id="aBO">15 m/s²</output><input type="range" id="aB" min="2" max="20" step="1" value="15"></div>
+  <div class="ctl"><label for="vC">Opsi C · kecepatan bawa</label><output id="vCO">500 mm/s</output><input type="range" id="vC" min="200" max="800" step="50" value="500"></div>
+  <div class="ctl"><label for="gapM">Opsi C · saku kosong antar grup (lompat)</label><output id="gapMO">2 saku</output><input type="range" id="gapM" min="0" max="5" step="1" value="2"></div>
+  <div class="row" role="group" aria-label="Transfer ke CV ber-cleat opsi C">
+    <span style="font-size:12.5px">Opsi C · transfer</span>
+    <button id="vt1" type="button" aria-pressed="true">250 mm/s (langsung)</button><button id="vt2" type="button" aria-pressed="false">500 mm/s (CV pemercepat pendek)</button>
+  </div>
+</div>
+
+<main class="cmp">
+  <section class="col" aria-labelledby="hB">
+    <div class="vhead"><h2 id="hB">Opsi B' · conveyor lurus + KR 10 R1100 di trolley</h2><span class="tag">ambil 1 produk dari conveyor berjalan</span><button class="gbtn" type="button" data-g="B">Lihat gripper</button><span class="pill ok" id="B-pill">–</span></div>
+    <div class="view" id="B-view">
+      <div class="labels" id="B-labels"></div>
+      <div class="phase" aria-live="polite"><div class="k" id="B-phK">Langkah</div><div class="v" id="B-phV">–</div></div>
+      <div class="cams" role="group" aria-label="Kamera opsi B'"><button data-cam="iso" type="button" aria-pressed="true">Isometrik</button><button data-cam="top" type="button" aria-pressed="false">Atas</button><button data-cam="close" type="button" aria-pressed="false">Dekat</button><button data-cam="lay" type="button" aria-pressed="false">Layout penuh</button></div>
+    </div>
+    <div class="sec">
+      <div class="kpis">
+        <div class="kpi"><span class="l">Siklus terlama / tersedia</span><span class="n" id="B-cyc">–</span></div>
+        <div class="kpi"><span class="l">Utilisasi (rata-rata)</span><span class="n" id="B-util">–</span></div>
+        <div class="kpi"><span class="l">Produk lolos ke reject</span><span class="n" id="B-miss">0</span></div>
+        <div class="kpi"><span class="l">Produk tertata / menit</span><span class="n" id="B-out">–</span></div>
+        <div class="kpi"><span class="l">Gerakan robot / menit</span><span class="n" id="B-mpm">–</span></div>
+        <div class="kpi"><span class="l">Kecepatan conveyor</span><span class="n" id="B-vc">–</span></div>
+        <div class="kpi"><span class="l">Filling → tunnel (terlama)</span><span class="n" id="B-tun">–</span></div>
+        <div class="kpi"><span class="l">Jarak bawa terjauh</span><span class="n" id="B-dist">–</span></div>
+      </div>
+      <ol class="steps" id="B-steps">
+        <li>Produk datang memanjang di conveyor rata 250 mm/s (tanpa side guide di zona ambil)</li>
+        <li>Robot mengejar produk, turun sambil ikut conveyor, lip masuk di bawah bibir sisi panjang</li>
+        <li>Angkat, putar 90°, bawa ke slot plate (ikut laju plate)</li>
+        <li>Lepas di permukaan plate, kembali ke produk berikutnya</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="col" aria-labelledby="hC">
+    <div class="vhead"><h2 id="hC">Opsi C · CV filling → CV ber-cleat intermittent (tegak lurus) + KR 10 R1100</h2><span class="tag">ambil 1 plate sekaligus</span><button class="gbtn" type="button" data-g="C">Lihat gripper</button><span class="pill ok" id="C-pill">–</span></div>
+    <div class="view" id="C-view">
+      <div class="labels" id="C-labels"></div>
+      <div class="phase" aria-live="polite"><div class="k" id="C-phK">Langkah</div><div class="v" id="C-phV">–</div></div>
+      <div class="cams" role="group" aria-label="Kamera opsi C"><button data-cam="iso" type="button" aria-pressed="true">Isometrik</button><button data-cam="top" type="button" aria-pressed="false">Atas</button><button data-cam="close" type="button" aria-pressed="false">Dekat</button><button data-cam="lay" type="button" aria-pressed="false">Layout penuh</button></div>
+    </div>
+    <div class="sec">
+      <div class="kpis">
+        <div class="kpi"><span class="l">Siklus robot / tersedia</span><span class="n" id="C-cyc">–</span></div>
+        <div class="kpi"><span class="l">Utilisasi</span><span class="n" id="C-util">–</span></div>
+        <div class="kpi"><span class="l">Produk lolos ke reject</span><span class="n" id="C-miss">0</span></div>
+        <div class="kpi"><span class="l">Produk tertata / menit</span><span class="n" id="C-out">–</span></div>
+        <div class="kpi"><span class="l">Gerakan robot / menit</span><span class="n" id="C-mpm">–</span></div>
+        <div class="kpi"><span class="l">Lompatan CV ber-cleat</span><span class="n" id="C-vc">–</span></div>
+        <div class="kpi"><span class="l">Filling → tunnel (terlama)</span><span class="n" id="C-tun">–</span></div>
+        <div class="kpi"><span class="l">Jarak bawa</span><span class="n" id="C-dist">–</span></div>
+      </div>
+      <ol class="steps" id="C-steps">
+        <li>Produk memanjang dari CV filling masuk ke saku cleat yang sedang diam; CV ber-cleat maju 1 pitch per produk, setelah produk ke-4/5 melompat (saku kosong antar grup)</li>
+        <li>Grup diam di titik ambil dekat lane; gripper sisir turun, lip masuk di bawah bibir, angkat ±10 mm sebelum belt bergerak lagi</li>
+        <li>Bawa ke plate tanpa putar (produk sudah searah laju plate)</li>
+        <li>Lepas di permukaan plate (ikut laju plate), kembali ke grup berikutnya</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+
+<dialog id="gdlg" aria-labelledby="gTitle">
+  <div class="dhead">
+    <h2 id="gTitle">Detail gripper</h2>
+    <div class="row" role="group" aria-label="Pilih gripper"><button type="button" id="gB" aria-pressed="true">Opsi B' · 1 produk</button><button type="button" id="gC" aria-pressed="false">Opsi C · 1 plate</button></div>
+    <button type="button" id="gClose" aria-label="Tutup">Tutup</button>
+  </div>
+  <div class="dbody">
+    <div class="gview" id="gview">
+      <div class="phase"><div class="k">Langkah</div><div class="v" id="gPh">–</div></div>
+      <div class="cams" role="group" aria-label="Kamera gripper"><button type="button" data-gc="iso" aria-pressed="true">Isometrik</button><button type="button" data-gc="end" aria-pressed="false">Tampak ujung</button><button type="button" id="gCut" aria-pressed="false">Potongan</button><button type="button" id="gPlay">Jeda</button></div>
+    </div>
+    <div class="side">
+      <div class="kv" id="gkv"></div>
+      <p class="note" id="gNote"></p>
+    </div>
+  </div>
+</dialog>
+
+<div class="bottom">
+  <section class="sec">
+    <h3>Ringkasan (mengikuti pengaturan di atas)</h3>
+    <table class="cmpt">
+      <thead><tr><th></th><th>Opsi B' · belt rata + KR 10 R1100</th><th>Opsi C · CV ber-cleat intermittent + KR 10 R1100</th></tr></thead>
+      <tbody>
+        <tr><th>Jalur conveyor (dari layout)</th><td id="T-L">–</td><td id="T-LC">–</td></tr>
+        <tr><th>Gerakan robot</th><td id="T-mB">–</td><td id="T-mC">–</td></tr>
+        <tr><th>Siklus terlama / tersedia</th><td class="num" id="T-cB">–</td><td class="num" id="T-cC">–</td></tr>
+        <tr><th>Filling → tunnel (terlama)</th><td class="num" id="T-tB">–</td><td class="num" id="T-tC">–</td></tr>
+        <tr><th>Kecepatan conveyor</th><td class="num" id="T-vB">–</td><td class="num" id="T-vC">–</td></tr>
+        <tr><th>Peralatan kontak produk (dicuci)</th><td>Belt rata + gripper 1 produk</td><td>CV filling pendek + CV ber-cleat ±4,8 m + titik transfer + gripper sisir 4/5 produk</td></tr>
+        <tr><th>Yang menyentuh tray</th><td>Lip gripper (sisi panjang)</td><td>Penahan/pemandu transfer (<b>ujung tray, adonan rata ujung</b>) + cleat (sisi panjang) + lip gripper</td></tr>
+        <tr><th>Interface ke filling</th><td>Tidak perlu sinkron (jarak bebas)</td><td>Tidak perlu sinkron ke mesin: tiap index dipicu sensor produk di ujung CV filling; grup selalu penuh sebelum lompat</td></tr>
+        <tr><th>Robot & dudukan</th><td>KR 10 R1100 di trolley, posisi operator sekarang</td><td>KR 10 R1100 di trolley, sisi operator, ±0,3 m dari dasar KR180 (model)</td></tr>
+        <tr><th>Beban di flange (gripper + produk)</th><td>±1,9–2,8 kg (1 produk)</td><td>±7,3–7,5 kg (5 produk, pitch 125) · ±6,4 kg (4 produk, pitch 150)</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section class="sec">
+    <h3>Dasar dan asumsi</h3>
+    <ul class="note">
+      <li><b>Layout (dari gambar Scope 1):</b> conveyor dari filling lurus menyusuri dinding tunnel, as-nya ±340 mm dari muka dinding, memotong lane yang masuk tunnel (tanpa U). Robot tidak bisa di antara conveyor dan dinding, jadi robot/portal di sisi hulu (posisi operator sekarang) dan produk ditata di hulu conveyor, lalu lewat di bawah conveyor (belt 1.170 mm, celah ke atas produk ±30 mm) masuk tunnel. Jalur dari keluaran filling diukur dari layout (skala ±27 mm/piksel): lurus ±0,27 m ke arah dinding, belok 90° R±540 mm, lalu lurus ±4,7 m sampai as lane → total ±5,8 m (toleransi ±0,5 m, perlu dikonfirmasi dimensi resmi). Mesin filling, Cone line dan KR180 digambar sebagai blok sesuai layout.</li>
+      <li><b>Produk:</b> tray badan 72,1 → 74,5 × 168,5 → 170, bibir datar 179,5 × 84,3 tebal 0,45, tinggi 6,6; adonan 179,5 × 76 × 60 (kasus terbesar). Pengait hanya di sisi panjang, lip 2,5 mm masuk 4,4 mm di bawah bibir.</li>
+      <li><b>Opsi B':</b> belt rata 250 mm/s, produk memanjang dengan jarak alami (±366 mm). KR 10 R1100 di trolley (posisi operator) mengejar produk di jendela ambil yang masih terjangkau (≤ 92 % jangkauan, x ±−250…+450); produk yang lewat jendela jatuh ke bin reject di ujung conveyor. Produk diputar 90° (A6) saat dibawa.</li>
+      <li><b>Opsi C (sesuai sketsa):</b> CV filling keluar dari mesin lurus ke arah dinding (produk memanjang), lalu produk menyeberang ke CV ber-cleat yang tegak lurus, menyusuri dinding di as conveyor lama (±340 mm dari dinding) sampai berhenti di tepi lane (tidak memotong lane). Di CV ber-cleat produk melintang = sudah searah laju plate, jadi robot tidak memutar. Pitch cleat = pitch plate (125 untuk 5, 150 untuk 4).</li>
+      <li><b>Intermittent (servo):</b> CV ber-cleat harus diam selama produk menyeberang (±180 mm: 0,72 s pada 250 mm/s, 0,36 s pada 500 mm/s). Sisa waktu takt dipakai untuk bergerak: 1 pitch per produk, ditambah lompatan sebesar saku kosong setelah produk terakhir grup. Profil gerak trapesium 1/3–1/3–1/3 (a = 4,5 × jarak ÷ waktu²). Tanpa lompatan rata-rata kecepatannya sama dengan conveyor kontinu. Batas akselerasi yang aman bergantung gesek tray di sabuk dan tinggi cleat 5 mm; asumsi warna KPI: hijau ≤ 2,5 m/s², kuning ≤ 4 m/s², merah di atasnya. <b>Perlu uji gesek</b> tray beku/berembun di sabuk TPU.</li>
+      <li><b>Titik ambil:</b> grup diambil di jeda diam pertama saat pusat grup ≤ batas jangkauan dekat lane. Gripper turun sambil ikut belt yang sedang melambat, lip masuk saat belt diam, dan produk sudah terangkat ±10 mm sebelum belt bergerak lagi (perlu ±0,22 s).</li>
+      <li><b>Risiko Opsi C:</b> (1) pemandu sisi dinding di titik transfer menahan <b>ujung tray</b>, padahal adonan rata dengan ujung tray, jadi ada titik kontak produk; (2) produk bisa bergeser di saku saat lompat; (3) CV ber-cleat ±4,8 m + CV filling dicuci; (4) grup yang tidak terambil di model jatuh ke bin di ujung, di lapangan reject sebaiknya di CV filling sebelum transfer.</li>
+      <li><b>Robot:</b> KR 10 R1100 versi standar (bukan HM, sesuai info tim KUKA) untuk kedua opsi. <b>Dinamika (asumsi, perlu KUKA.Sim):</b> kosong Opsi B' 2,5 m/s, 12 m/s²; Opsi C 2 m/s, 10 m/s². Saat membawa produk: kecepatan sesuai slider; akselerasi Opsi B' sesuai slider, Opsi C 4 m/s². Buka/tutup pengait 0,08–0,12 s.</li>
+      <li><b>Plate:</b> 759 × 371 mm, laju = output ÷ produk per plate (URS 8–13 plate/min). Pitch produk di plate 125 (5) atau 150 (4), ≥ 70 mm dari tepi.</li>
+    </ul>
+  </section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+"use strict";
+// ================= konstanta (mm, detik) =================
+// x: sepanjang conveyor (produk bergerak ke −x), y: atas, z: arah laju plate (+z ke tunnel)
+const YP = 1000, YC = 1170, P = 371, PW = 759;   // belt 1170: produk di plate (tinggi ±67) lewat di bawah conveyor
+// jalur conveyor dari keluaran filling (dari layout): lurus 0,27 m ke arah dinding → belok 90° R540 → lurus 4,68 m menyusuri dinding sampai as lane
+const L1 = 270, RA = 540, XB = 4680, X_END = -480;
+const S_ARC = L1 + Math.PI*RA/2, X_START = XB + S_ARC, L_VIS = XB - X_END, ZF = -RA - L1;   // X_START: posisi x 'virtual' keluaran filling
+function pathAt(x){ // posisi & arah produk untuk koordinat lurus x (x > XB = masih di belokan / segmen awal)
+  if(x <= XB) return {x, z:0, yaw:0}; const s = X_START - x;
+  if(s < L1) return {x:XB + RA, z:ZF + s, yaw:-Math.PI/2};
+  const f = (s - L1)/RA; return {x:XB + RA*Math.cos(f), z:-RA + RA*Math.sin(f), yaw:-(f + Math.PI/2)}; }
+const TL = 179.5, TW = 84.3;
+const SH = {ppm:41, speed:1, n:5, lc:7.5, zt:340, vB:1600, aB:15000, vC:500, gapM:2, vT:250};
+const takt = () => 60/SH.ppm;
+const vPlate = () => P*SH.ppm/SH.n/60;
+const pitchPlate = () => SH.n === 5 ? 125 : 150;
+const tHidden = v => 0;   // seluruh jalur dari keluaran filling ikut disimulasikan
+function tMove(d, v, a){ if(d <= 0) return 0; return d < v*v/a ? 2*Math.sqrt(d/a) : d/v + v/a; }
+const ease = f => f<.5 ? 2*f*f : 1 - Math.pow(-2*f+2,2)/2;
+const angD = (a,b) => Math.atan2(Math.sin(b-a), Math.cos(b-a));
+const dist3 = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
+const lerpPose = (a, b, e, lift) => ({x:a.x + (b.x-a.x)*e, y:a.y + (b.y-a.y)*e + lift*Math.sin(Math.PI*e), z:a.z + (b.z-a.z)*e, yaw:a.yaw + angD(a.yaw, b.yaw)*e});
+
+// ================= material & helper =================
+const std = (c,r,m) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
+const M = { steel:std(0xb7bec2,.4,.25), steelD:std(0x7b858b,.45,.3), ss:std(0xdfe3e5,.3,.3), black:std(0x24272b,.55,.2), white:std(0xeef0ef,.35,.1),
+  belt:std(0x7fa7c2,.7,0), beltC:std(0x8fb7a2,.7,0), cleat:std(0x2f6f57,.6,0), plate:std(0xf3f4f0,.7,0), wall:std(0x2f3438,.7,.1), rej:std(0xc62828,.6,0), orange:std(0xf06a1a,.45,.1),
+  tray:new THREE.MeshStandardMaterial({color:0xe6edf2, roughness:.25, transparent:true, opacity:.9}), ice:std(0xf3e6cf,.85,0), wafer:std(0xb98256,.8,0), choc:std(0x4a2a18,.55,0) };
+const gc = {}; const bgeo = (w,h,d) => gc[w+'|'+h+'|'+d] || (gc[w+'|'+h+'|'+d] = new THREE.BoxGeometry(w,h,d));
+function box(w,h,d,mat,x,y,z,parent){ const m = new THREE.Mesh(bgeo(w,h,d), mat); m.position.set(x||0,y||0,z||0); parent.add(m); return m; }
+function cyl(r,len,mat,x,y,z,parent,axis){ const m = new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,24), mat); if(axis==='z') m.rotation.x = Math.PI/2; if(axis==='x') m.rotation.z = Math.PI/2; m.position.set(x,y,z); parent.add(m); return m; }
+function plateTex(){ const c = document.createElement('canvas'); c.width = 380; c.height = 186; const g = c.getContext('2d'); g.fillStyle = '#f2f3ef'; g.fillRect(0,0,380,186);
+  for(let r=0;r<4;r++) for(let k=0;k<8;k++){ g.fillStyle = '#6c7672'; g.beginPath(); g.arc(50 + k*41, 34 + r*40, 12, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+const pTop = new THREE.MeshStandardMaterial({map:plateTex(), roughness:.7});
+// ---- model produk (sesuai data client): panjang di sumbu x lokal ----
+function rr(l, w, r, n){ const pts = []; const hx = l/2 - r, hz = w/2 - r; [[hx,hz,0],[-hx,hz,Math.PI/2],[-hx,-hz,Math.PI],[hx,-hz,1.5*Math.PI]].forEach(([cx,cz,a0]) => { for(let i=0;i<=n;i++){ const a = a0 + i/n*Math.PI/2; pts.push([cx + r*Math.cos(a), cz + r*Math.sin(a)]); } }); return pts; }
+const shapeFrom = pts => { const s = new THREE.Shape(); pts.forEach(([x,z],i) => i ? s.lineTo(x,z) : s.moveTo(x,z)); s.closePath(); return s; };
+function slabGeo(l, w, h, r, y){ const g = new THREE.ExtrudeGeometry(shapeFrom(rr(l, w, r, 6)), {depth:h, bevelEnabled:false}); g.rotateX(-Math.PI/2); g.translate(0, y, 0); return g; }
+const PROD = (() => { const parts = []; const HB = 6.15;
+  const bot = rr(168.5, 72.1, 4, 6), top = rr(170, 74.5, 5, 6); const pos = [];
+  for(let i=0;i<bot.length;i++){ const j = (i+1)%bot.length, a = bot[i], b = bot[j], c = top[j], d = top[i]; pos.push(a[0],0,a[1], b[0],0,b[1], c[0],HB,c[1], a[0],0,a[1], c[0],HB,c[1], d[0],HB,d[1]); }
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.computeVertexNormals();
+  parts.push([wg, M.tray]); parts.push([slabGeo(TL, TW, 0.45, 6, HB), M.tray]);
+  const H = 60, y0 = 6.6; [[0,.18,M.wafer],[.18,.38,M.ice],[.38,.46,M.wafer],[.46,.70,M.ice],[.70,.78,M.wafer],[.78,.90,M.ice],[.90,1,M.choc]].forEach(([a,b,m]) => parts.push([slabGeo(TL-1, 76, (b-a)*H, 6, y0 + a*H), m]));
+  return parts; })();
+function makeProduct(scene){ const g = new THREE.Group(); PROD.forEach(([geo, mat]) => { const m = new THREE.Mesh(geo, mat); m.material.side = THREE.DoubleSide; g.add(m); }); scene.add(g); return g; }
+// ---- gripper satu kepala: 2 rahang 150 mm sepanjang x lokal, membuka ke ±z lokal ----
+function makeHead(parent, JL){ JL = JL || 150; const h = new THREE.Group(); parent.add(h); const jaws = [];
+  [1,-1].forEach(s => { const g = new THREE.Group(); h.add(g);
+    box(JL, 12, 3, M.steel, 0, 6, s*44.65, g); box(JL, 12, 3, M.steel, 0, 15, s*48.65, g); box(JL, 60, 3, M.steel, 0, 52, s*52.65, g);
+    box(JL, 2.5, 5.4, M.steel, 0, 1.25, s*40.45, g); box(JL, 8, 12, M.steelD, 0, 86, s*50, g); jaws.push({g, s}); });
+  box(40, 30, 120, M.steelD, 0, 100, 0, h); return {h, jaws}; }
+const setJaw = (head, open) => head.jaws.forEach(j => j.g.position.z = j.s*10*open);
+
+// ---- robot 6 sumbu di trolley (IK planar sederhana, flange tegak ke bawah) ----
+function makeArm(scene, c, mat){ const up = new THREE.Vector3(0,1,0); const rob = new THREE.Group(); scene.add(rob);
+  const tr = new THREE.Group(); tr.position.set(c.x + (c.tx == null ? 180 : c.tx), 0, c.z); rob.add(tr); box(520, 40, 640, M.ss, 0, c.y-20, 0, tr); box(480, c.y-140, 600, M.ss, 0, (c.y-140)/2+100, 0, tr);
+  [[-200,-270],[200,-270],[-200,270],[200,270]].forEach(p => cyl(50, 45, M.black, p[0], 55, p[1], tr, 'x'));
+  cyl(120, 120, mat, c.x, c.y+60, c.z, rob); cyl(100, 220, mat, c.x, c.y+230, c.z, rob);
+  const lnk = r => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r,r,1,20), mat); scene.add(m); return m; };
+  const J = [lnk(70), lnk(58), lnk(46), lnk(36)];
+  const put = (m, a, b) => { const d = new THREE.Vector3().subVectors(b, a); m.position.copy(a).addScaledVector(d, .5); m.scale.set(1, Math.max(1, d.length()), 1); m.quaternion.setFromUnitVectors(up, d.normalize()); };
+  const o = {reach:0};
+  o.update = (p) => { const W = new THREE.Vector3(p.x, p.y + c.GH + c.L3, p.z), Sh = new THREE.Vector3(c.x, c.y + c.h1, c.z);
+    const dx = W.x - Sh.x, dz = W.z - Sh.z, r = Math.hypot(dx, dz), h = W.y - Sh.y, d = Math.hypot(r, h), dd = Math.min(d, c.L1 + c.L2 - 1);
+    const cc = Math.max(-1, Math.min(1, (c.L1*c.L1 + dd*dd - c.L2*c.L2)/(2*c.L1*dd))), a = Math.atan2(h, r) + Math.acos(cc);
+    const E = new THREE.Vector3(Sh.x + dx/(r||1)*c.L1*Math.cos(a), Sh.y + c.L1*Math.sin(a), Sh.z + dz/(r||1)*c.L1*Math.cos(a)); const k = dd/d;
+    const Wr = new THREE.Vector3(Sh.x + dx*k, Sh.y + h*k, Sh.z + dz*k), F = new THREE.Vector3(Wr.x, Wr.y - c.L3, Wr.z);
+    put(J[0], new THREE.Vector3(c.x, c.y+340, c.z), Sh); put(J[1], Sh, E); put(J[2], E, Wr); put(J[3], Wr, F); o.reach = d/(c.L1 + c.L2); return F; };
+  return o; }
+
+// ================= dunia bersama =================
+function world(scene, beltMat, beltW, xe){
+  const W = {}; const XE = X_END, noC = xe === 'C';   // Opsi C: tanpa conveyor panjang (diganti CV ber-cleat, digambar di OptionC)
+  W.floorMat = std(0xcccccc,1,0);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(14000, 12000), W.floorMat); floor.rotation.x = -Math.PI/2; floor.position.set(500,-1,0); scene.add(floor);
+  // lane plate (sumbu z), rangka
+  box(16, 90, 6000, M.steel, -PW/2-20, YP-55, -1500, scene); box(16, 90, 6000, M.steel, PW/2+20, YP-55, -1500, scene);
+  for(let z=-4200; z<1200; z+=1000){ box(40, YP-100, 40, M.steel, -PW/2-20, (YP-100)/2, z, scene); box(40, YP-100, 40, M.steel, PW/2+20, (YP-100)/2, z, scene); }
+  const mats = [M.plate, M.plate, pTop, M.plate, M.plate, M.plate]; W.plates = [];
+  for(let k=0;k<18;k++){ const m = new THREE.Mesh(bgeo(PW, 12, P-10), mats); m.position.set(0, YP-6, 0); scene.add(m); W.plates.push(m); }
+  // lane keluar tunnel (konteks, plate kosong diam)
+  box(16, 90, 6000, M.steel, -1150-PW/2-20, YP-55, -2700, scene); box(16, 90, 6000, M.steel, -1150+PW/2+20, YP-55, -2700, scene);
+  for(let z=-5400; z<0; z+=P){ box(PW, 12, P-10, M.plate, -1150, YP-6, z + P/2, scene); }
+  // dinding tunnel
+  W.wall = new THREE.Group(); scene.add(W.wall);
+  box(1600, 2400, 120, M.wall, -1400, 1200, 60, W.wall); box(1600, 2400, 120, M.wall, 1400, 1200, 60, W.wall); box(1200, 1300, 120, M.wall, 0, 1750, 60, W.wall);
+  // conveyor lurus dari filling
+  if(!noC){ const L = XB - XE, cx = (XB + XE)/2;
+  W.belt = box(L, 10, beltW, beltMat, cx, YC-5, 0, scene);
+  box(L, 60, 8, M.ss, cx, YC-40, beltW/2+6, scene); box(L, 60, 8, M.ss, cx, YC-40, -beltW/2-6, scene);
+  cyl(22, beltW, M.steelD, XE+10, YC-22, 0, scene, 'z');
+  { const sh = new THREE.Shape(); sh.absarc(0, 0, RA + beltW/2, 0, Math.PI/2, false); sh.absarc(0, 0, RA - beltW/2, Math.PI/2, 0, true);
+    const ag = new THREE.ExtrudeGeometry(sh, {depth:10, bevelEnabled:false, curveSegments:24}); ag.rotateX(Math.PI/2); const am = new THREE.Mesh(ag, beltMat); am.position.set(XB, YC, -RA); am.scale.z = 1; scene.add(am);
+    am.rotation.y = 0; }
+  box(beltW, 10, L1 + 20, beltMat, XB + RA, YC-5, ZF + L1/2, scene); }
+  // mesin filling Viennetta (keluaran di ujung dekat dinding), Cone line & KR180 (dari layout)
+  box(900, 1700, 8200, M.white, XB + RA + 250, 850, ZF - 300 - 4100, scene); box(700, 300, 500, M.steelD, XB + RA + 100, YC + 150, ZF - 250, scene);
+  box(1400, 1500, 8000, std(0xc9ced1,.5,.2), 1800, 750, -2200 - 4000, scene);
+  cyl(450, 300, M.black, 1710, 150, -930, scene); cyl(330, 500, M.orange, 1710, 550, -930, scene); box(320, 1100, 320, M.orange, 1710, 1350, -1050, scene); box(260, 260, 1100, M.orange, 1710, 1850, -1600, scene);   // KR180 diparkir, lengan ke arah Cone line
+  if(!noC){ for(let x = XB - 200; x > XE + 100; x -= 900){ if(Math.abs(x) < PW/2 + 80) continue; box(40, YC-60, 40, M.ss, x, (YC-60)/2, beltW/2+6, scene); box(40, YC-60, 40, M.ss, x, (YC-60)/2, -beltW/2-6, scene); }
+   box(60, YC-60, 60, M.ss, -PW/2-120, (YC-60)/2, 0, scene); box(60, YC-60, 60, M.ss, PW/2+120, (YC-60)/2, 0, scene);   // kaki di luar lane
+    box(250, 280, 360, M.rej, X_END-110, 140, 0, scene); }                                                                   // bin reject
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f8c, .78));
+  const sun = new THREE.DirectionalLight(0xffffff, .7); sun.position.set(3000, 8000, -4000); scene.add(sun);
+  const fl = new THREE.DirectionalLight(0xffffff, .3); fl.position.set(-4000, 3000, 5000); scene.add(fl);
+  return W;
+}
+
+// ================= kerangka simulasi =================
+function Sim(key, beltMat, beltW, xe){
+  const S = {key}; const view = document.getElementById(key+'-view');
+  const renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2)); view.insertBefore(renderer.domElement, view.firstChild);
+  const scene = new THREE.Scene(); S.scene = scene;
+  const camera = new THREE.PerspectiveCamera(36, 1, 20, 60000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = .08; controls.maxPolarAngle = Math.PI*.495;
+  S.W = world(scene, beltMat, beltW, xe);
+  let grid = null;
+  S.theme = (bg, fc, g1, g2) => { scene.background = bg; S.W.floorMat.color.copy(fc); if(grid) scene.remove(grid); grid = new THREE.GridHelper(14000, 28, g1, g2); grid.position.set(500,0,0); scene.add(grid); };
+  S.resize = () => { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w/Math.max(1,h); camera.updateProjectionMatrix(); };
+  new ResizeObserver(S.resize).observe(view);
+  S.setCam = (m) => { view.querySelectorAll('.cams button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cam === m))); const c = S.CAMS[m]; camera.position.set(...c.p); controls.target.set(...c.t); controls.update(); };
+  view.querySelectorAll('.cams button').forEach(b => b.addEventListener('click', () => S.setCam(b.dataset.cam)));
+  const lab = document.getElementById(key+'-labels'); S.LBL = [];
+  S.addLabel = (t, p, robot, dyn) => { const el = document.createElement('div'); el.className = 'lbl' + (robot ? ' robot' : ''); el.textContent = t; lab.appendChild(el); S.LBL.push({el, dyn, v:new THREE.Vector3(...p)}); };
+  S.render = () => { controls.update(); S.W.wall.position.z = SH.zt; renderer.render(scene, camera); const w = view.clientWidth, h = view.clientHeight;
+    S.LBL.forEach(l => { if(l.dyn) l.dyn(l.v); const v = l.v.clone().project(camera); const vis = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; l.el.hidden = !vis; if(vis){ l.el.style.left = ((v.x+1)/2*w)+'px'; l.el.style.top = ((1-v.y)/2*h)+'px'; } }); };
+  S.cleanup = () => { for(let i=S.prods.length-1;i>=0;i--){ const p = S.prods[i]; if(p.gone || p.z > SH.zt + 400){ scene.remove(p.m); S.prods.splice(i,1); } } };
+  S.tunnel = (p, vC) => { if(p.st==='plate'){ p.z += vPlate()*S.dt; if(!p.tT && p.z >= SH.zt){ p.tT = S.T; S.st.tun.push(S.T - p.tS + tHidden(vC)); if(S.st.tun.length > 40) S.st.tun.shift(); } } };
+  S.reject = (p) => { if(p.st==='rej'){ p.vy -= 9810*S.dt; p.y += p.vy*S.dt; p.x -= 150*S.dt; if(p.y < 300) p.gone = true; } };
+  S.sync = () => S.prods.forEach(p => { p.m.position.set(p.x, p.y, p.z); p.m.rotation.y = p.rot; });
+  S.place = (g0, plateC) => S.W.plates.forEach((mm,k) => { mm.position.z = plateC(g0 + k, S.T); mm.visible = mm.position.z > -4500 && mm.position.z < SH.zt + 250; });
+  return S;
+}
+function rate(S){ const p = S.st.placed; if(p.length < 6) return NaN; const tl = p[p.length-1], n = p.filter(t => t < tl).length; return n*60/(tl - p[0]); }
+
+// ================= OPSI B': belt rata + KR 10 R1100 di trolley =================
+function OptionB(){
+  const VC = 250, S = Sim('B', M.belt, 240), scene = S.scene;
+  const RB = {v:2500, a:12000, aL:4000, rot:500, rotA:5000, settle:0.04, grip:0.08};
+  const ARM = {x:560, y:950, z:-560, h1:400, L1:560, L2:515, L3:110, GH:270};   // KR 10 R1100 di trolley, posisi operator
+  const HOV = 70, X_MAX = 450;
+  const X_MIN = (() => { const rmax = Math.sqrt(Math.pow(0.92*(ARM.L1 + ARM.L2), 2) - Math.pow(YC + ARM.GH + ARM.L3 - ARM.y - ARM.h1, 2)); return Math.ceil(ARM.x - Math.sqrt(rmax*rmax - ARM.z*ARM.z)); })();   // batas jangkauan 92 %
+  const ZNEAR = -(120 + 14 + TL/2 + 15);   // tata di sisi hulu conveyor (robot tidak boleh di antara conveyor & dinding)
+  const SPREAD = () => (SH.n-1)/2*takt()*vPlate();
+  const arm = makeArm(scene, ARM, M.orange);
+  const fl = new THREE.Group(); scene.add(fl); cyl(45, 20, M.steelD, 0, -10, 0, fl); box(30, 150, 30, M.steelD, 0, -95, 0, fl);
+  const head = makeHead(fl); head.h.position.y = -ARM.GH;
+  S.CAMS = {iso:{p:[-2600,3000,-3000], t:[300,1100,-300]}, top:{p:[0,6000,-300.1], t:[0,0,-300]}, close:{p:[-1500,1800,-1700], t:[0,1100,-250]}, lay:{p:[2600,13000,-2600.1], t:[2600,0,-2600]}};
+  S.addLabel('Conveyor rata dari filling', [2600, 1300, 0]); S.addLabel('Mesin filling Viennetta', [XB + RA + 250, 1900, ZF - 1500]); S.addLabel('KR180 Cornetto (parkir)', [1710, 1800, -1100]); S.addLabel('Cone line', [1800, 1600, -4200]); S.addLabel('KR 10 R1100 di trolley', [ARM.x+180, 1900, ARM.z], true);
+  S.addLabel('Dinding tunnel', [-900, 2200, 0], false, v => v.z = SH.zt); S.addLabel('Bin reject', [X_END-110, 420, 0]);
+  // ---- logika ----
+  const slotX = i => { const n = SH.n, j = i % n; return (j - (n-1)/2)*pitchPlate(); };
+  const tS = i => i*takt();
+  const prodX = (i, t) => X_START - VC*(t - tS(i));
+  let R, tPl0;
+  const ZMID = () => ZNEAR - SPREAD() - 10;
+  const plateC = (g, t) => ZMID() + vPlate()*(t - (tPl0 + (g*SH.n + (SH.n-1)/2)*takt()));
+  function go(st, d, to){ R.st = st; R.t = 0; R.d = d; R.from = {...R.pose}; R.to = to || null; }
+  function planNext(){ // pilih produk berikut yang masih bisa dikejar
+    const T = S.T;
+    while(true){ const k = R.next, p = S.prods.find(q => q.i === k);
+      if(!p){ go('IDLE', 0); return; }   // belum muncul
+      const xNow = prodX(k, T + tMove(dist3(R.pose, {x:prodX(k, T + 0.3), y:YC + HOV, z:0}), RB.v, RB.a) + RB.settle);
+      const want = Math.min(X_MAX, Math.max(X_MIN, Math.max(slotX(k) + 150, Math.min(xNow, X_MAX))));   // ambil sedini mungkin, tidak menunggu sampai slot jauh
+      const tw = tS(k) + (X_START - want)/VC;   // saat produk tiba di x ideal
+      const hv = x => ({x, y:YC + HOV, z:0, yaw:0});
+      let tArr = T + tMove(dist3(R.pose, hv(want)), RB.v, RB.a) + RB.settle;
+      if(tArr <= tw - tMove(HOV, RB.v, RB.a)){ R.k = k; R.tDesc = tw - tMove(HOV, RB.v, RB.a); go('APPROACH', tArr - T, hv(want)); return; }
+      let ti = T + 0.3; for(let it=0; it<4; it++){ const x = prodX(k, ti); ti = T + tMove(dist3(R.pose, hv(x - VC*tMove(HOV, RB.v, RB.a))), RB.v, RB.a) + RB.settle + tMove(HOV, RB.v, RB.a); }
+      const xi = prodX(k, ti);
+      if(xi >= X_MIN && p.st === 'conv'){ R.k = k; const td = ti - tMove(HOV, RB.v, RB.a); R.tDesc = td; go('APPROACH', Math.max(0.01, td - T), hv(prodX(k, td))); return; }
+      R.next++;   // tidak terkejar → biarkan lolos ke reject
+    } }
+  S.getR = () => R;
+  S.reset = () => { if(S.prods) S.prods.forEach(p => scene.remove(p.m)); S.T = 0; S.prods = []; S.nextIdx = 0;
+    S.st = {cyc:[], miss:0, placed:[], tun:[], dmax:0, busy:0, reach:0};
+    tPl0 = (X_START - 0)/VC + 1.2;
+    R = {st:'IDLE', t:0, d:0, pose:{x:0, y:YC+HOV, z:0, yaw:0}, jaw:1, next:0, k:-1, cur:null, c0:0}; };
+  S.step = (dt) => { S.dt = dt; S.T += dt; const T = S.T;
+    while(T >= S.nextIdx*takt()){ const i = S.nextIdx++; S.prods.push({i, st:'conv', tS:tS(i), m:makeProduct(scene), x:X_START, y:YC, z:0, rot:0}); }
+    for(const p of S.prods){ if(p.st==='conv'){ const xs = prodX(p.i, T); const q = pathAt(xs); p.x = q.x; p.z = q.z; p.rot = q.yaw; p.xs = xs; if(xs < X_END + 20){ p.st = 'rej'; p.vy = 0; S.st.miss++; } } S.reject(p); S.tunnel(p, VC); }
+    if(R.st === 'IDLE') planNext();
+    R.t += dt; const f = R.d > 0 ? Math.min(1, R.t/R.d) : 1, e = ease(f);
+    switch(R.st){
+      case 'APPROACH': R.pose = lerpPose(R.from, R.to, e, 0); if(f >= 1){ R.pose = {...R.to}; if(R.c0){ S.st.cyc.push(T - R.c0); if(S.st.cyc.length > 30) S.st.cyc.shift(); R.c0 = 0; } go('WAIT', 0); } break;
+      case 'WAIT': { const p = S.prods.find(q => q.i === R.k); if(!p || p.st !== 'conv'){ go('IDLE', 0); break; }
+        if(T >= R.tDesc){ go('DESC', tMove(HOV, RB.v, RB.a)); } break; }
+      case 'DESC': case 'CLOSE': { const p = S.prods.find(q => q.i === R.k); if(!p || p.st !== 'conv'){ R.jaw = 1; go('IDLE', 0); break; }
+        R.pose.x = p.x; R.pose.z = 0; if(R.st === 'DESC'){ R.pose.y = YC + HOV*(1 - e); if(f >= 1){ R.c0 = T; go('CLOSE', RB.grip); } }
+        else { R.jaw = 1 - e; if(f >= 1){ p.st = 'held'; R.cur = p;
+          const g = Math.floor(R.k/SH.n), sx = slotX(R.k); let tm = 0, tgt = {x:sx, y:YP + 0.5, z:0, yaw:Math.PI/2};
+          for(let it=0; it<3; it++){ tm = Math.max(tMove(dist3(R.pose, tgt) + 60, SH.vB, SH.aB || RB.aL), tMove(90, RB.rot, RB.rotA)) + RB.settle; tgt.z = Math.min(ZNEAR, Math.max(ZNEAR - 2*SPREAD() - 40, plateC(g, T + tm))); }
+          S.st.dmax = Math.max(S.st.dmax, dist3(R.pose, tgt)); R.g = g; go('MOVE', tm, tgt); } }
+        break; }
+      case 'MOVE': R.pose = lerpPose(R.from, R.to, e, 30); if(f >= 1) go('OPEN', RB.grip); break;
+      case 'OPEN': R.pose.z += vPlate()*dt; R.jaw = e; if(f >= 1){ const p = R.cur; p.st = 'plate'; p.x = R.pose.x; p.z = R.pose.z; p.y = YP + 0.5; p.rot = Math.PI/2; S.st.placed.push(T); R.cur = null; R.next = R.k + 1;
+          go('LIFT', tMove(60, RB.v, RB.a), {...R.pose, y:R.pose.y + 60}); } break;
+      case 'LIFT': R.pose = lerpPose(R.from, R.to, e, 0); if(f >= 1){ go('IDLE', 0); planNext(); } break;
+    }
+    if(R.cur){ const p = R.cur; p.x = R.pose.x; p.y = R.pose.y; p.z = R.pose.z; p.rot = R.pose.yaw; }
+    S.cleanup(); };
+  S.sync = (() => { const base = S.sync; return () => { base();
+    const F = arm.update(R.pose); fl.position.copy(F); head.h.rotation.y = R.pose.yaw; setJaw(head, R.jaw); S.st.reach = Math.max(S.st.reach || 0, arm.reach);
+    const g0 = Math.floor((S.T - tPl0)/(SH.n*takt())) - 10; S.place(g0, plateC); }; })();
+  const NM = ['Produk datang di conveyor','Mengejar & turun ikut conveyor','Bawa + putar 90° ke plate','Lepas di plate'];
+  const SI = {IDLE:0, APPROACH:1, WAIT:0, DESC:1, CLOSE:1, MOVE:2, OPEN:3, LIFT:3};
+  S.status = () => { const s = SI[R.st]; stepsOn('B', s, NM[s], 4);
+    const tk = takt(), cy = S.st.cyc, mx = cy.length ? Math.max(...cy) : NaN;
+    setN('B-cyc', fmt(mx, 2) + ' / ' + fmt(tk, 2) + ' <small>s</small>', S.st.miss ? 'bad' : mx > tk*0.85 ? 'warn' : '');
+    const avg = cy.length ? cy.reduce((a,b)=>a+b,0)/cy.length : NaN, u = avg/tk*100; setN('B-util', fmt(u, 0) + ' <small>%</small>', u > 100 ? 'bad' : u > 80 ? 'warn' : '');
+    setN('B-miss', String(S.st.miss), S.st.miss ? 'bad' : ''); setN('B-out', fmt(rate(S), 1) + ' <small>ppm</small>');
+    setN('B-mpm', fmt(SH.ppm, 0) + ' <small>/ menit</small>'); setN('B-vc', VC + ' <small>mm/s</small>');
+    const tn = S.st.tun.length ? Math.max(...S.st.tun) : NaN; setN('B-tun', fmt(tn, 0) + ' <small>s</small>', tn > 60 ? 'bad' : tn > 52 ? 'warn' : '');
+    setN('B-dist', fmt(S.st.dmax, 0) + ' <small>mm · jangkauan ' + fmt(S.st.reach*100, 0) + ' %</small>');
+    pill('B-pill', S.st.miss > 0 ? 'bad' : mx > tk*0.85 ? 'warn' : 'ok', tn);
+    $('T-mB').textContent = fmt(SH.ppm, 0) + ' / menit (1 per produk)'; $('T-cB').textContent = fmt(mx, 2) + ' / ' + fmt(tk, 2) + ' s'; $('T-tB').textContent = fmt(tn, 0) + ' s'; $('T-vB').textContent = VC + ' mm/s'; $('T-L').textContent = fmt(X_START/1000, 1) + ' m (keluaran filling → as lane) · ' + fmt((X_START + SH.zt)/1000, 1) + ' m sampai muka dinding'; };
+  return S;
+}
+
+// ================= OPSI C: CV filling (tetap) → CV ber-cleat tegak lurus, INTERMITTENT (index + lompat) → KR 10 R1100 =================
+function OptionC(){
+  const S = Sim('C', M.belt, 240, 'C'), scene = S.scene;
+  const XF = XB + RA, ZS = ZF;                 // CV filling: as x = keluaran mesin, produk bergerak +z (ke arah dinding), mulai di z = ZF
+  const GW = 240, XGE = 430, XGT = XF + 160;   // CV ber-cleat: di as conveyor lama (z = 0), bergerak −x, berhenti di tepi lane
+  const ZST = -(GW/2 + 90), ZIN = -30, ZUP = -530;   // produk mulai menyeberang / sudah di atas CV ber-cleat / awal bagian pemercepat
+  const RB = {v:2000, a:10000, aL:4000, settle:0.05, grip:0.12};
+  const ARM = {x:800, y:950, z:-500, tx:-100, h1:400, L1:560, L2:515, L3:110, GH:270};   // trolley di sisi operator, menjauh dari KR180
+  const HOV = 70, ZPL = 0;
+  const p = () => pitchPlate(), n = () => SH.n, D = () => SH.gapM*p();
+  // ---- CV filling ----
+  { const z0 = ZS - 300, z1 = -GW/2 - 8, len = z1 - z0, zc = (z0 + z1)/2;
+    box(240, 10, len, M.belt, XF, YC-5, zc, scene); box(8, 60, len, M.ss, XF - 126, YC-40, zc, scene); box(8, 60, len, M.ss, XF + 126, YC-40, zc, scene);
+    box(240, 2, 6, M.steelD, XF, YC+0.5, ZUP, scene);
+    for(const z of [z0 + 80, z1 - 60]){ box(40, YC-60, 40, M.ss, XF - 126, (YC-60)/2, z, scene); box(40, YC-60, 40, M.ss, XF + 126, (YC-60)/2, z, scene); } }
+  // ---- CV ber-cleat (servo, intermittent) ----
+  { const len = XGT - XGE, xc = (XGT + XGE)/2;
+    box(len, 10, GW, M.beltC, xc, YC-5, 0, scene);
+    box(len, 60, 8, M.ss, xc, YC-40, GW/2 + 6, scene); box(len, 60, 8, M.ss, xc, YC-40, -GW/2 - 6, scene);
+    box(len - 40, 45, 8, M.ss, xc + 20, YC+22, GW/2 + 6, scene);   // pemandu sisi dinding = penahan akhir transfer (menyentuh ujung tray)
+    cyl(22, GW, M.steelD, XGE + 10, YC-22, 0, scene, 'z'); cyl(22, GW, M.steelD, XGT - 10, YC-22, 0, scene, 'z');
+    box(160, 160, 160, M.steelD, XGT - 40, YC-120, GW/2 + 100, scene);   // servo + gearbox
+    for(let x = XGE + 80; x < XGT; x += 900){ box(40, YC-60, 40, M.ss, x, (YC-60)/2, GW/2 + 6, scene); box(40, YC-60, 40, M.ss, x, (YC-60)/2, -GW/2 - 6, scene); }
+    box(300, 280, 170, M.rej, XGE + 170, 140, 235, scene); }   // bin di sisi dinding (antara CV ber-cleat dan dinding)
+  const cleats = []; for(let k=0;k<60;k++){ const g = new THREE.Group(); scene.add(g); box(10, 5, 10, M.cleat, 0, YC+2.5, 82, g); box(10, 5, 10, M.cleat, 0, YC+2.5, -82, g); cleats.push(g); }
+  const arm = makeArm(scene, ARM, M.orange);
+  const fl = new THREE.Group(); scene.add(fl); cyl(45, 20, M.steelD, 0, -10, 0, fl);
+  const grip = new THREE.Group(); fl.add(grip); grip.position.y = -ARM.GH; box(40, 130, 40, M.steelD, 0, 205, 0, grip);
+  const bar = box(1, 30, 60, M.steelD, 0, 125, 0, grip);
+  const heads = []; for(let j=0;j<5;j++){ const hd = makeHead(grip, 130); hd.h.rotation.y = Math.PI/2; heads.push(hd); }   // rahang sejajar panjang produk (sumbu z)
+  S.CAMS = {iso:{p:[-2300,3200,-3300], t:[1400,1000,-300]}, top:{p:[1700,7500,-400.1], t:[1700,0,-400]}, close:{p:[2400,3000,-1300], t:[350,1050,-50]}, lay:{p:[2600,13000,-2600.1], t:[2600,0,-2600]}};
+  S.addLabel('CV filling (tetap)', [XF, 1400, -700]); S.addLabel('CV ber-cleat intermittent (servo)', [2700, 1380, 0]); S.addLabel('Mesin filling Viennetta', [XB + RA + 250, 1900, ZF - 1500]); S.addLabel('KR180 Cornetto (parkir)', [1710, 1800, -1100]); S.addLabel('Cone line', [1800, 1600, -4200]); S.addLabel('KR 10 R1100 di trolley', [ARM.x + ARM.tx, 1900, ARM.z - 120], true);
+  S.addLabel('Dinding tunnel', [-900, 2200, 0], false, v => v.z = SH.zt); S.addLabel('Bin reject', [XGE + 170, 420, 235]);
+  // ---- waktu produk di CV filling ----
+  const tS = i => i*takt();
+  const tZ = z => SH.vT > 250 && z > ZUP ? (ZUP - ZS)/250 + (z - ZUP)/SH.vT : (z - ZS)/250;   // waktu dari keluaran filling sampai posisi z
+  const zAt = tr => { const t1 = (ZUP - ZS)/250; return SH.vT > 250 && tr > t1 ? Math.min(0, ZUP + SH.vT*(tr - t1)) : Math.min(0, ZS + 250*tr); };
+  const tA = i => tS(i) + tZ(ZST), tIn = i => tS(i) + tZ(ZIN);   // CV ber-cleat harus diam selama [tA, tIn]
+  const W = () => takt() - (tZ(ZIN) - tZ(ZST));                    // jendela gerak per produk
+  // ---- posisi belt (kumulatif) ----
+  const Bc = i => i*p() + Math.floor(i/n())*D();
+  const dI = i => p() + ((i % n()) === n() - 1 ? D() : 0);
+  const prof = u => u < 1/3 ? 2.25*u*u : u < 2/3 ? 0.25 + 1.5*(u - 1/3) : 1 - 2.25*(1 - u)*(1 - u);
+  function belt(t){ const i = Math.floor((t - tIn(0))/takt()); if(i < 0) return 0; const tau = t - tIn(i), w = W(); return tau < w ? Bc(i) + dI(i)*prof(tau/w) : Bc(i + 1); }
+  const Bcc = g => g*(n()*p() + D()) + (n() - 1)/2*p();
+  const gx = (g, t) => XF - (belt(t) - Bcc(g));
+  const XPmin = () => XGE + 60 + (n() - 1)/2*p(), XPmax = () => XPmin() + p() + D();
+  const kPick = g => { let k = g*n() + n(); while(XF - (Bc(k) - Bcc(g)) > XPmax()) k++; return k; };
+  const tPick = g => tA(kPick(g)) + 0.02;
+  const xPick = g => XF - (Bc(kPick(g)) - Bcc(g));
+  const dxj = j => (j - (n() - 1)/2)*p();
+  let R, tPl0;
+  const plateC = (g, t) => ZPL + vPlate()*(t - (tPl0 + g*n()*takt()));
+  function go(st, d, to){ R.st = st; R.t = 0; R.d = d; R.from = {...R.pose}; R.to = to || null; }
+  const tDn = () => tMove(HOV, RB.v, RB.a), tUp = () => tMove(HOV, SH.vC, RB.aL), tPlc = () => tMove(HOV, SH.vC, RB.aL);
+  const tgtPlace = () => ({x:0, y:YP + 0.5 + HOV, z:ZPL - vPlate()*tPlc(), yaw:0});
+  const tMv = a => tMove(dist3(a, tgtPlace()), SH.vC, RB.aL) + RB.settle;
+  const hoverX = (g, t) => Math.max(XPmin(), Math.min(XPmax(), gx(g, t)));
+  S.reset = () => { if(S.prods) S.prods.forEach(q => scene.remove(q.m)); S.T = 0; S.prods = []; S.nextIdx = 0;
+    S.st = {cyc:[], miss:0, placed:[], tun:[], dmax:0, reach:0};
+    tPl0 = tPick(0) + RB.grip + tUp() + tMv({x:xPick(0), y:YC + HOV, z:0}) + tPlc() + 0.05;
+    R = {st:'READY', t:0, d:0, pose:{x:XPmax(), y:YC + HOV, z:0, yaw:0}, jaw:1, g:0, held:[], c0:0}; };
+  S.step = (dt) => { S.dt = dt; S.T += dt; const T = S.T;
+    while(T >= S.nextIdx*takt()){ const i = S.nextIdx++; S.prods.push({i, st:'conv', tS:tS(i), m:makeProduct(scene), x:XF, y:YC, z:ZS, rot:Math.PI/2}); }
+    const B = belt(T);
+    for(const q of S.prods){
+      if(q.st === 'conv'){ q.z = zAt(T - q.tS); q.x = XF - Math.max(0, B - Bc(q.i)); q.rot = Math.PI/2; if(q.x < XGE + 60){ q.st = 'rej'; q.vy = 0; S.st.miss++; } }
+      if(q.st === 'rej'){ q.vy -= 9810*dt; q.y += q.vy*dt; q.z = Math.min(235, q.z + 400*dt); if(q.y < 300) q.gone = true; }
+      S.tunnel(q, 0); }
+    R.t += dt; const f = R.d > 0 ? Math.min(1, R.t/R.d) : 1, e = ease(f);
+    switch(R.st){
+      case 'READY': R.jaw = 1; R.pose.y = YC + HOV; R.pose.z = 0; R.pose.yaw = 0;
+        while(T > tPick(R.g) - tDn() + 0.05) R.g++;   // grup terlewat → ke reject
+        R.pose.x = hoverX(R.g, T);
+        if(T >= tPick(R.g) - tDn()){ R.c0 = T; go('DESC', tDn()); } break;
+      case 'DESC': R.pose.x = gx(R.g, T); R.pose.y = YC + HOV*(1 - e); if(f >= 1) go('CLOSE', RB.grip); break;
+      case 'CLOSE': R.pose.x = gx(R.g, T); R.jaw = 1 - e;
+        if(f >= 1){ R.held = S.prods.filter(q => q.st === 'conv' && Math.floor(q.i/n()) === R.g); R.held.forEach(q => { q.st = 'held'; q.j = q.i % n(); }); go('UP', tUp(), {...R.pose, y:YC + HOV}); } break;
+      case 'UP': R.pose = lerpPose(R.from, R.to, e, 0);
+        if(f >= 1){ const tg = tgtPlace(); S.st.dmax = Math.max(S.st.dmax, dist3(R.pose, tg)); go('MOVE', Math.max(tMv(R.pose), tPl0 + R.g*n()*takt() - tPlc() - T), tg); } break;
+      case 'MOVE': R.pose = lerpPose(R.from, R.to, e, 60); if(f >= 1) go('PLACE', tPlc(), {...R.pose, y:YP + 0.5}); break;
+      case 'PLACE': R.pose.y = R.from.y + (R.to.y - R.from.y)*e; R.pose.z = R.from.z + vPlate()*R.t; if(f >= 1) go('OPEN', RB.grip); break;
+      case 'OPEN': R.pose.z += vPlate()*dt; R.jaw = e;
+        if(f >= 1){ R.held.forEach(q => { q.st = 'plate'; q.y = YP + 0.5; S.st.placed.push(T); }); R.held = []; R.g++;
+          const tgt = {x:hoverX(R.g, T + 0.8), y:YC + HOV, z:0, yaw:0};
+          go('RET', Math.max(0.3, tMove(dist3(R.pose, tgt) + 60, RB.v, RB.a)) + RB.settle, tgt); } break;
+      case 'RET': R.pose = lerpPose(R.from, R.to, e, 60);
+        if(f >= 1){ S.st.cyc.push(T - R.c0); if(S.st.cyc.length > 12) S.st.cyc.shift(); go('READY', 0); } break;
+    }
+    R.held.forEach(q => { q.x = R.pose.x + dxj(q.j); q.y = R.pose.y; q.z = R.pose.z; q.rot = Math.PI/2; });
+    S.cleanup(); };
+  S.sync = (() => { const base = S.sync; return () => { base();
+    const F = arm.update(R.pose); fl.position.copy(F); S.st.reach = Math.max(S.st.reach, arm.reach);
+    bar.scale.x = n()*p() + 40;
+    heads.forEach((hd, j) => { hd.h.visible = j < n(); hd.h.position.x = dxj(j); setJaw(hd, R.jaw); });
+    const B = belt(S.T), ph = ((B % p()) + p()) % p();
+    cleats.forEach((c, k) => { const x = XF + p()/2 - ph - (k - 2)*p(); c.position.x = x; c.visible = x > XGE + 10 && x < XGT - 15; });
+    const g0 = Math.floor((S.T - tPl0)/(n()*takt())) - 10; S.place(g0, plateC); }; })();
+  const NM = ['Index 1 pitch per produk, lalu lompat','Grup diam di titik ambil, lip masuk','Angkat, bawa ke plate (tanpa putar)','Lepas di plate, kembali'];
+  const SI = {READY:0, DESC:1, CLOSE:1, UP:2, MOVE:2, PLACE:3, OPEN:3, RET:3};
+  S.info = () => { const w = W(), dJ = p() + D(); return {w, dJ, aJ:4.5*dJ/(w*w)/1000, vJ:1.5*dJ/w/1000, aI:4.5*p()/(w*w)/1000, vAvg:(n()*p() + D())/(n()*takt()), dwell:tZ(ZIN) - tZ(ZST), xp:xPick(0)}; };
+  S.status = () => { const s = SI[R.st]; stepsOn('C', s, NM[s], 4); const I = S.info();
+    const av = n()*takt(), cy = S.st.cyc, mx = cy.length ? Math.max(...cy) : NaN;
+    setN('C-cyc', fmt(mx, 2) + ' / ' + fmt(av, 2) + ' <small>s</small>', mx > av ? 'bad' : mx > av*0.85 ? 'warn' : '');
+    const u = mx/av*100; setN('C-util', fmt(u, 0) + ' <small>%</small>', u > 100 ? 'bad' : u > 85 ? 'warn' : '');
+    setN('C-miss', String(S.st.miss), S.st.miss ? 'bad' : ''); setN('C-out', fmt(rate(S), 1) + ' <small>ppm</small>');
+    setN('C-mpm', fmt(SH.ppm/n(), 1) + ' <small>/ menit</small>');
+    setN('C-vc', fmt(I.dJ, 0) + ' mm / ' + fmt(I.w, 2) + ' s <small>· ' + fmt(I.aJ, 1) + ' m/s² · puncak ' + fmt(I.vJ, 2) + ' m/s</small>', I.aJ > 4 ? 'bad' : I.aJ > 2.5 ? 'warn' : '');
+    const tn = S.st.tun.length ? Math.max(...S.st.tun) : NaN; setN('C-tun', fmt(tn, 0) + ' <small>s</small>', tn > 60 ? 'bad' : tn > 52 ? 'warn' : '');
+    setN('C-dist', fmt(S.st.dmax, 0) + ' <small>mm · jangkauan ' + fmt(S.st.reach*100, 0) + ' %</small>');
+    pill('C-pill', S.st.miss > 0 || mx > av ? 'bad' : mx > av*0.85 ? 'warn' : 'ok', tn);
+    $('T-mC').textContent = fmt(SH.ppm/n(), 1) + ' / menit (1 per plate, ambil saat CV ber-cleat diam)'; $('T-cC').textContent = fmt(mx, 2) + ' / ' + fmt(av, 2) + ' s'; $('T-tC').textContent = fmt(tn, 0) + ' s';
+    $('T-vC').textContent = 'index ' + p() + ' mm + lompat ' + fmt(I.dJ, 0) + ' mm dalam ' + fmt(I.w, 2) + ' s (a ±' + fmt(I.aJ, 1) + ' m/s², puncak ' + fmt(I.vJ, 2) + ' m/s) · rata-rata ' + fmt(I.vAvg, 0) + ' mm/s · diam ' + fmt(I.dwell, 2) + ' s per produk';
+    $('T-LC').textContent = fmt((XF - I.xp)/1000, 1) + ' m CV ber-cleat (keluaran CV filling → titik ambil) + ' + fmt(-ZS/1000, 1) + ' m CV filling'; };
+  return S;
+}
+
+// ================= UI =================
+const $ = id => document.getElementById(id);
+const fmt = (n, d) => isFinite(n) ? n.toFixed(d==null?1:d).replace('.', ',') : '–';
+function setN(id, html, cls){ const el = $(id); el.innerHTML = html; el.style.color = cls==='bad' ? 'var(--bad)' : cls==='warn' ? 'var(--warn)' : ''; }
+const PILLTXT = {ok:'Terkejar', warn:'Terkejar, margin tipis', bad:'Ada produk lolos'};
+function pill(id, c, tn){ const el = $(id); if(c !== 'bad' && tn > 60){ el.className = 'pill bad'; el.textContent = 'Terkejar, tapi filling → tunnel > 60 s'; return; } el.className = 'pill ' + c; el.textContent = PILLTXT[c]; }
+const lastS = {};
+function stepsOn(k, s, name, n){ if(lastS[k] === s) return; lastS[k] = s; document.querySelectorAll('#'+k+'-steps li').forEach((li,i) => li.classList.toggle('on', i===s)); $(k+'-phK').textContent = 'Langkah ' + (s+1) + '/' + n; $(k+'-phV').textContent = name; }
+const sims = [OptionB(), OptionC()];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function applyTheme(){ const bg = new THREE.Color(css('--scene')), fc = new THREE.Color(css('--floor')), g1 = new THREE.Color(css('--grid1')), g2 = new THREE.Color(css('--grid2')); sims.forEach(s => s.theme(bg, fc, g1, g2)); }
+applyTheme(); try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch(e){}
+new MutationObserver(applyTheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme','class']});
+function warm(s){ s.reset(); for(let i=0;i<9000;i++) s.step(0.02); s.sync(); s.status(); }
+const restartAll = () => sims.forEach(warm);
+let playing = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+$('play').textContent = playing ? 'Jeda' : 'Jalankan';
+$('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'Jeda' : 'Jalankan'; });
+$('simspeed').addEventListener('change', e => SH.speed = +e.target.value);
+$('reset').addEventListener('click', restartAll);
+function bind(id, key, out, only){ const el = $(id); const u = () => { SH[key] = +el.value; $(id+'O').textContent = out(+el.value); }; el.addEventListener('input', u); el.addEventListener('change', () => (only ? [only] : sims).forEach(warm)); u(); }
+bind('ppm', 'ppm', v => v + ' ppm'); bind('zt', 'zt', v => v + ' mm');
+bind('vB', 'vB', v => v + ' mm/s', sims[0]);
+{ const el = $('aB'); const u = () => { SH.aB = +el.value*1000; $('aBO').textContent = el.value + ' m/s²'; }; el.addEventListener('input', u); el.addEventListener('change', () => warm(sims[0])); u(); } bind('vC', 'vC', v => v + ' mm/s', sims[1]);
+function seg(ids, key, vals, only){ ids.forEach((id, i) => $(id).addEventListener('click', () => { ids.forEach(j => $(j).setAttribute('aria-pressed', String(j===id))); SH[key] = vals[i]; (only ? [only] : sims).forEach(warm); })); }
+seg(['n4','n5'], 'n', [4,5]);
+seg(['vt1','vt2'], 'vT', [250,500], sims[1]); { const el = $('gapM'); const u = () => { SH.gapM = +el.value; $('gapMO').textContent = el.value + ' saku (' + (SH.gapM*pitchPlate()) + ' mm)'; }; el.addEventListener('input', u); el.addEventListener('change', () => warm(sims[1])); u(); $('n4').addEventListener('click', u); $('n5').addEventListener('click', u); }
+sims.forEach(s => { s.resize(); s.setCam('iso'); });
+restartAll();
+
+// ================= detail gripper (dialog, dibuat saat pertama dibuka) =================
+const dlg = $('gdlg'); let G = null, gMode = 'B';
+function initG(){
+  const view = $('gview');
+  const renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2)); renderer.localClippingEnabled = true; view.insertBefore(renderer.domElement, view.firstChild);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(css('--scene'));
+  const persp = new THREE.PerspectiveCamera(32, 1, 1, 20000), ortho = new THREE.OrthographicCamera(-200, 200, 120, -120, -5000, 5000);
+  let cam = persp; const controls = new THREE.OrbitControls(persp, renderer.domElement); controls.enableDamping = true;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x888c88, .85)); const sun = new THREE.DirectionalLight(0xffffff, .7); sun.position.set(400, 900, 600); scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, .3); fill.position.set(-600, 300, -400); scene.add(fill);
+  const clip = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0); let cut = false;
+  const clipMats = []; const cm = (c, r, m, extra) => { const mm = new THREE.MeshStandardMaterial(Object.assign({color:c, roughness:r, metalness:m, side:THREE.DoubleSide}, extra || {})); clipMats.push(mm); return mm; };
+  const mS = cm(0xb7bec2,.35,.3), mD = cm(0x7b858b,.45,.3), mBelt = cm(0x8fb7c9,.7,0), mPl = cm(0xf2f3ef,.7,0), mCl = cm(0x2f6f57,.6,0);
+  const mTray = cm(0xe6edf2,.25,0,{transparent:true, opacity:.9}), mIce = cm(0xf3e6cf,.85,0), mWaf = cm(0xb98256,.8,0), mCh = cm(0x4a2a18,.55,0);
+  const PM = [[0, mTray],[1, mTray],[2, mWaf],[3, mIce],[4, mWaf],[5, mIce],[6, mWaf],[7, mIce],[8, mCh]];
+  function prod(){ const g = new THREE.Group(); PROD.forEach(([geo], i) => g.add(new THREE.Mesh(geo, PM[i][1]))); scene.add(g); return g; }
+  function head(parent, JL){ const h = new THREE.Group(); parent.add(h); const jaws = [];
+    [1,-1].forEach(s => { const g = new THREE.Group(); h.add(g);
+      const bx = (w,hh,d,x,y,z,m) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w,hh,d), m||mS); q.position.set(x,y,z); g.add(q); return q; };
+      bx(JL, 12, 3, 0, 6, s*44.65); const k = bx(JL, 12, 3, 0, 15.5, s*48.4); k.rotation.x = s*0.55; bx(JL, 60, 3, 0, 52, s*52.65);
+      bx(JL, 2.5, 5.4, 0, 1.25, s*40.45); bx(JL, 14, 16, 0, 88, s*52, mD); jaws.push({g, s}); });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(70, 40, 150), mD); body.position.set(0, 114, 0); h.add(body);
+    return {h, jaws}; }
+  // dunia: belt di kiri (x<0), plate di kanan (x>0) 100 mm lebih rendah
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(900, 10, 300), mBelt); belt.position.set(-380, -5, 0); scene.add(belt);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(760, 12, 380), mPl); plate.position.set(560, -106, 0); scene.add(plate);
+  const cleats = []; for(let k=0;k<12;k++){ const c = new THREE.Group(); scene.add(c); [82,-82].forEach(z => { const q = new THREE.Mesh(new THREE.BoxGeometry(10,5,10), mCl); q.position.set(0, 2.5, z); c.add(q); }); cleats.push(c); }
+  const A = {}; // rakitan per mode
+  function build(mode){
+    if(A.root) scene.remove(A.root); A.root = new THREE.Group(); scene.add(A.root); (A.prods || []).forEach(p => scene.remove(p)); A.prods = [];
+    const n = mode === 'B' ? 1 : SH.n, pitch = mode === 'B' ? 0 : pitchPlate();
+    A.grip = new THREE.Group(); A.root.add(A.grip);
+    const fl = new THREE.Mesh(new THREE.CylinderGeometry(50, 50, 16, 32), mD); fl.position.y = 262; A.grip.add(fl);
+    const col = new THREE.Mesh(new THREE.BoxGeometry(40, 120, 40), mD); col.position.y = 196; A.grip.add(col);
+    A.heads = [];
+    if(mode === 'B'){ A.heads.push(head(A.grip, 150)); }
+    else { const bar = new THREE.Mesh(new THREE.BoxGeometry(n*pitch + 60, 24, 70), mD); bar.position.y = 146; A.grip.add(bar);
+      for(let j=0;j<n;j++){ const hd = head(A.grip, 130); hd.h.rotation.y = Math.PI/2; hd.h.position.x = (j - (n-1)/2)*pitch; A.heads.push(hd); } }
+    for(let j=0;j<n;j++){ const p = prod(); p.userData.dx = (j - (n-1)/2)*pitch; A.prods.push(p); }
+    A.mode = mode; A.n = n; A.pitch = pitch;
+    cleats.forEach((c, k) => { c.visible = mode === 'C'; c.position.x = -380 - 450 + 40 + k*pitch - pitch/2 + ((n % 2) ? 0 : pitch/2); if(c.position.x > 60) c.visible = false; });
+    clipMats.forEach(m => { m.clippingPlanes = cut ? [clip] : []; m.needsUpdate = true; });
+    const w = (mode === 'B' ? [['Produk (adonan 298 g + tray ±11 g)', '±0,31 kg'], ['2 rahang SS316 (badan 3 mm + lip 2,5 mm)', '0,5–0,65 kg'], ['Aktuator paralel IP67 (langkah 2 × 10 mm)', '0,6–1,0 kg'], ['Adapter flange + bracket', '0,3–0,6 kg'], ['Sensor, fitting, selang', '0,15–0,25 kg'], ['<b>Gripper</b>', '<b>±1,6–2,5 kg</b>'], ['<b>Gripper + produk</b>', '<b>±1,9–2,8 kg</b>'], ['Pusat beban dari flange', '±110–130 mm']]
+      : [['Produk', n + ' × 0,31 = ' + fmt(n*0.31, 2) + ' kg'], [n*2 + ' rahang SS316 (130 mm)', '±' + fmt(n*0.5, 1) + ' kg'], ['2 aktuator sisir berlawanan', '±1,2 kg'], ['Rangka sisir SS (' + (n*pitch + 60) + ' mm)', '±1,5 kg'], ['Adapter flange', '±0,5 kg'], ['<b>Gripper</b>', '<b>±' + fmt(n*0.5 + 3.2, 1) + ' kg</b>'], ['<b>Gripper + produk</b>', '<b>±' + fmt(n*0.5 + 3.2 + n*0.31, 1) + ' kg</b>'], ['Pitch kepala', pitch + ' mm (tetap)']]);
+    const common = [['Lip masuk di bawah bibir tray', '4,4 mm'], ['Ujung lip ke dinding badan tray', '1,2 mm'], ['Badan rahang → adonan 76 mm (0–12 mm)', '5,1 mm'], ['Lip ke bibir saat terbuka', '6,6 mm']];
+    $('gkv').innerHTML = w.concat(common).map(([a,b]) => `<span>${a}</span><span>${b}</span>`).join('');
+    $('gNote').innerHTML = mode === 'B' ? 'Rahang menjepit dua sisi panjang tray; lip 2,5 mm masuk ke sela bawah bibir datar (0,45 mm). Saat dibawa, robot memutar 90° (A6) agar produk memanjang searah laju plate. Lepas tepat di permukaan plate.'
+      : 'Produk melintang di antara cleat pendek (tinggi 5 mm, di luar panjang rahang 130 mm). Dua sisir bergerak berlawanan arah sehingga di tiap celah antar tray ada dua rahang. Grup diambil saat CV ber-cleat intermittent sedang diam, lalu dipindah tanpa diputar karena produk sudah searah laju plate.';
+  }
+  const PH = [[0.7,'Turun ke tray (ikut conveyor)'],[1.0,'Rahang menutup, lip masuk di bawah bibir'],[1.5,'Angkat 60 mm'],[2.6,'Bawa ke plate' + ''],[3.1,'Turun ke permukaan plate'],[3.4,'Rahang membuka'],[3.8,'Angkat'],[4.8,'Kembali']];
+  let t = 0, playing = true;
+  const lerp = (a,b,f) => a + (b-a)*f, sm = f => f<.5 ? 2*f*f : 1-Math.pow(-2*f+2,2)/2;
+  const PICK = {x:-380, y:0}, PLACE = {x:560, y:-100};
+  function pose(t){ // posisi dasar tray (y), x, yaw, buka rahang (0..1)
+    const seg = (a, b) => Math.min(1, Math.max(0, (t - a)/(b - a)));
+    let x = PICK.x, y = 70, yaw = 0, open = 1, held = false;
+    if(t < 0.7){ y = lerp(70, 0, sm(seg(0, 0.7))); }
+    else if(t < 1.0){ y = 0; open = 1 - sm(seg(0.7, 1.0)); }
+    else if(t < 1.5){ y = lerp(0, 60, sm(seg(1.0, 1.5))); open = 0; held = true; }
+    else if(t < 2.6){ const f = sm(seg(1.5, 2.6)); x = lerp(PICK.x, PLACE.x, f); y = lerp(60, PLACE.y + 60, f) + 40*Math.sin(Math.PI*f); yaw = A.mode === 'B' ? f*Math.PI/2 : 0; open = 0; held = true; }
+    else if(t < 3.1){ x = PLACE.x; y = lerp(PLACE.y + 60, PLACE.y, sm(seg(2.6, 3.1))); yaw = A.mode === 'B' ? Math.PI/2 : 0; open = 0; held = true; }
+    else if(t < 3.4){ x = PLACE.x; y = PLACE.y; yaw = A.mode === 'B' ? Math.PI/2 : 0; open = sm(seg(3.1, 3.4)); }
+    else if(t < 3.8){ x = PLACE.x; y = lerp(PLACE.y, PLACE.y + 70, sm(seg(3.4, 3.8))); yaw = A.mode === 'B' ? Math.PI/2 : 0; }
+    else { const f = sm(seg(3.8, 4.8)); x = lerp(PLACE.x, PICK.x, f); y = lerp(PLACE.y + 70, 70, f) + 40*Math.sin(Math.PI*f); yaw = A.mode === 'B' ? (1-f)*Math.PI/2 : 0; }
+    return {x, y, yaw, open, held, placed: t >= 3.1 && t < 4.8}; }
+  function apply(){ const p = pose(t);
+    A.grip.position.set(p.x, p.y, 0); A.grip.rotation.y = p.yaw; A.heads.forEach(h => h.jaws.forEach(j => j.g.position.z = j.s*10*p.open));
+    A.prods.forEach(pr => { const rotC = A.mode === 'C' ? Math.PI/2 : 0;
+      if(p.held){ pr.position.set(p.x + Math.cos(p.yaw)*pr.userData.dx, p.y, -Math.sin(p.yaw)*pr.userData.dx); pr.rotation.y = p.yaw + rotC; }
+      else if(p.placed){ pr.position.set(PLACE.x + pr.userData.dx, PLACE.y, 0); pr.rotation.y = (A.mode === 'B' ? Math.PI/2 : 0) + rotC; }
+      else { pr.position.set(PICK.x + pr.userData.dx, 0, 0); pr.rotation.y = rotC; } });
+    let k = PH.findIndex(([e]) => t < e); if(k < 0) k = PH.length - 1; $('gPh').textContent = PH[k][1]; }
+  const CAMS = {iso:{p:[700, 760, 1250], t:[60, -10, 0]}, end:{p:[-380 - 2000, 40, 0], t:[-380, 40, 0]}};
+  function setCam(k){ document.querySelectorAll('[data-gc]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.gc === k)));
+    cam = k === 'end' ? ortho : persp; controls.object = cam; const c = CAMS[k];
+    if(k === 'end' && A.mode === 'C'){ cam.position.set(-380, 40, -2000); controls.target.set(-380, 40, 0); } else { cam.position.set(...c.p); controls.target.set(...c.t); }
+    resize(); controls.update(); }
+  function resize(){ const w = view.clientWidth, h = view.clientHeight, a = w/Math.max(1,h); renderer.setSize(w, h, false); persp.aspect = a; persp.updateProjectionMatrix();
+    const hh = A.mode === 'C' ? 110 : 90; ortho.top = hh; ortho.bottom = -hh*0.55; ortho.left = -hh*a*0.775; ortho.right = hh*a*0.775; ortho.updateProjectionMatrix(); }
+  new ResizeObserver(resize).observe(view);
+  const freeze = () => { t = 1.15; playing = false; $('gPlay').textContent = 'Jalankan'; };
+  document.querySelectorAll('[data-gc]').forEach(b => b.addEventListener('click', () => { if(b.dataset.gc === 'end') freeze(); setCam(b.dataset.gc); }));
+  $('gCut').addEventListener('click', e => { cut = !cut; e.target.setAttribute('aria-pressed', String(cut)); if(cut) freeze();
+    clip.normal.set(A.mode === 'C' ? 0 : -1, 0, A.mode === 'C' ? -1 : 0); clip.constant = A.mode === 'C' ? 0 : -380;
+    clipMats.forEach(m => { m.clippingPlanes = cut ? [clip] : []; m.needsUpdate = true; }); });
+  $('gPlay').addEventListener('click', e => { playing = !playing; e.target.textContent = playing ? 'Jeda' : 'Jalankan'; });
+  let last = performance.now();
+  function loop(now){ if(!dlg.open){ G.running = false; return; } const dt = Math.min(.05, (now - last)/1000); last = now; if(playing){ t += dt*0.6; if(t > 5.2) t = 0; } apply(); controls.update(); renderer.render(scene, cam); requestAnimationFrame(loop); }
+  return { setMode(m){ gMode = m; $('gB').setAttribute('aria-pressed', String(m==='B')); $('gC').setAttribute('aria-pressed', String(m==='C')); build(m);
+      if(cut){ clip.normal.set(m === 'C' ? 0 : -1, 0, m === 'C' ? -1 : 0); clip.constant = m === 'C' ? 0 : -380; } setCam('iso'); },
+    start(){ if(this.running) return; this.running = true; last = performance.now(); resize(); requestAnimationFrame(loop); }, running:false,
+    theme(){ scene.background = new THREE.Color(css('--scene')); } };
+}
+function openG(m){ if(!dlg.open) dlg.showModal(); if(!G) G = initG(); G.setMode(m); G.start(); }
+document.querySelectorAll('.gbtn').forEach(b => b.addEventListener('click', () => openG(b.dataset.g)));
+$('gB').addEventListener('click', () => openG('B')); $('gC').addEventListener('click', () => openG('C'));
+$('gClose').addEventListener('click', () => dlg.close());
+window.__openG = openG;
+
+window.__sims = sims; window.__SH = SH; window.__warm = warm;
+let last = performance.now(), acc = 0;
+function frame(now){ const dt = Math.min(.05, (now-last)/1000); last = now;
+  if(playing){ sims.forEach(s => { let r = dt*SH.speed; while(r > 0){ const h = Math.min(r, .01); s.step(h); r -= h; } s.sync(); }); }
+  sims.forEach(s => s.render()); acc += dt; if(acc > .25){ acc = 0; sims.forEach(s => s.status()); } requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
