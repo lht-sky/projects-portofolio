@@ -117,11 +117,7 @@ dialog#gdlg::backdrop{background:rgba(0,0,0,.45)}
   <div class="ctl"><label for="vB">Opsi B' · kecepatan bawa</label><output id="vBO">1600 mm/s</output><input type="range" id="vB" min="300" max="2000" step="100" value="1600"></div>
   <div class="ctl"><label for="aB">Opsi B' · akselerasi bawa</label><output id="aBO">15 m/s²</output><input type="range" id="aB" min="2" max="20" step="1" value="15"></div>
   <div class="ctl"><label for="vC">Opsi C · kecepatan bawa</label><output id="vCO">500 mm/s</output><input type="range" id="vC" min="200" max="800" step="50" value="500"></div>
-  <div class="ctl"><label for="gapM">Opsi C · saku kosong antar grup (lompat)</label><output id="gapMO">2 saku</output><input type="range" id="gapM" min="0" max="5" step="1" value="2"></div>
-  <div class="row" role="group" aria-label="Transfer ke CV ber-cleat opsi C">
-    <span style="font-size:12.5px">Opsi C · transfer</span>
-    <button id="vt1" type="button" aria-pressed="true">250 mm/s (langsung)</button><button id="vt2" type="button" aria-pressed="false">500 mm/s (CV pemercepat pendek)</button>
-  </div>
+  <div class="ctl"><label for="gapM">Opsi C · saku kosong antar grup (lompat)</label><output id="gapMO">3 saku</output><input type="range" id="gapM" min="0" max="5" step="1" value="3"></div>
 </div>
 
 <main class="cmp">
@@ -171,7 +167,7 @@ dialog#gdlg::backdrop{background:rgba(0,0,0,.45)}
         <div class="kpi"><span class="l">Jarak bawa</span><span class="n" id="C-dist">–</span></div>
       </div>
       <ol class="steps" id="C-steps">
-        <li>Produk memanjang dari CV filling masuk ke saku cleat yang sedang diam; CV ber-cleat maju 1 pitch per produk, setelah produk ke-4/5 melompat (saku kosong antar grup)</li>
+        <li>Pendorong servo dari samping (jari POM di bawah bibir, menyentuh badan tray) mendorong produk dari CV filling ke saku cleat yang sedang diam; CV ber-cleat maju 1 pitch per produk, setelah produk ke-4/5 melompat (saku kosong antar grup)</li>
         <li>Grup diam di titik ambil dekat lane; gripper sisir turun, lip masuk di bawah bibir, angkat ±10 mm sebelum belt bergerak lagi</li>
         <li>Bawa ke plate tanpa putar (produk sudah searah laju plate)</li>
         <li>Lepas di permukaan plate (ikut laju plate), kembali ke grup berikutnya</li>
@@ -210,8 +206,8 @@ dialog#gdlg::backdrop{background:rgba(0,0,0,.45)}
         <tr><th>Siklus terlama / tersedia</th><td class="num" id="T-cB">–</td><td class="num" id="T-cC">–</td></tr>
         <tr><th>Filling → tunnel (terlama)</th><td class="num" id="T-tB">–</td><td class="num" id="T-tC">–</td></tr>
         <tr><th>Kecepatan conveyor</th><td class="num" id="T-vB">–</td><td class="num" id="T-vC">–</td></tr>
-        <tr><th>Peralatan kontak produk (dicuci)</th><td>Belt rata + gripper 1 produk</td><td>CV filling pendek + CV ber-cleat ±4,8 m + titik transfer + gripper sisir 4/5 produk</td></tr>
-        <tr><th>Yang menyentuh tray</th><td>Lip gripper (sisi panjang)</td><td>Penahan/pemandu transfer (<b>ujung tray, adonan rata ujung</b>) + cleat (sisi panjang) + lip gripper</td></tr>
+        <tr><th>Peralatan kontak produk (dicuci)</th><td>Belt rata + gripper 1 produk</td><td>CV filling pendek + CV ber-cleat ±4,8 m + jari pendorong samping + gripper sisir 4/5 produk</td></tr>
+        <tr><th>Yang menyentuh tray</th><td>Lip gripper (sisi panjang)</td><td>Jari pendorong (badan tray di ujung belakang, di bawah bibir) + rel/tonjolan cleat rendah ≤ 5 mm + lip gripper</td></tr>
         <tr><th>Interface ke filling</th><td>Tidak perlu sinkron (jarak bebas)</td><td>Tidak perlu sinkron ke mesin: tiap index dipicu sensor produk di ujung CV filling; grup selalu penuh sebelum lompat</td></tr>
         <tr><th>Robot & dudukan</th><td>KR 10 R1100 di trolley, posisi operator sekarang</td><td>KR 10 R1100 di trolley, sisi operator, ±0,3 m dari dasar KR180 (model)</td></tr>
         <tr><th>Beban di flange (gripper + produk)</th><td>±1,9–2,8 kg (1 produk)</td><td>±7,3–7,5 kg (5 produk, pitch 125) · ±6,4 kg (4 produk, pitch 150)</td></tr>
@@ -225,9 +221,10 @@ dialog#gdlg::backdrop{background:rgba(0,0,0,.45)}
       <li><b>Produk:</b> tray badan 72,1 → 74,5 × 168,5 → 170, bibir datar 179,5 × 84,3 tebal 0,45, tinggi 6,6; adonan 179,5 × 76 × 60 (kasus terbesar). Pengait hanya di sisi panjang, lip 2,5 mm masuk 4,4 mm di bawah bibir.</li>
       <li><b>Opsi B':</b> belt rata 250 mm/s, produk memanjang dengan jarak alami (±366 mm). KR 10 R1100 di trolley (posisi operator) mengejar produk di jendela ambil yang masih terjangkau (≤ 92 % jangkauan, x ±−250…+450); produk yang lewat jendela jatuh ke bin reject di ujung conveyor. Produk diputar 90° (A6) saat dibawa.</li>
       <li><b>Opsi C (sesuai sketsa):</b> CV filling keluar dari mesin lurus ke arah dinding (produk memanjang), lalu produk menyeberang ke CV ber-cleat yang tegak lurus, menyusuri dinding di as conveyor lama (±340 mm dari dinding) sampai berhenti di tepi lane (tidak memotong lane). Di CV ber-cleat produk melintang = sudah searah laju plate, jadi robot tidak memutar. Pitch cleat = pitch plate (125 untuk 5, 150 untuk 4).</li>
-      <li><b>Intermittent (servo):</b> CV ber-cleat harus diam selama produk menyeberang (±180 mm: 0,72 s pada 250 mm/s, 0,36 s pada 500 mm/s). Sisa waktu takt dipakai untuk bergerak: 1 pitch per produk, ditambah lompatan sebesar saku kosong setelah produk terakhir grup. Profil gerak trapesium 1/3–1/3–1/3 (a = 4,5 × jarak ÷ waktu²). Tanpa lompatan rata-rata kecepatannya sama dengan conveyor kontinu. Batas akselerasi yang aman bergantung gesek tray di sabuk dan tinggi cleat 5 mm; asumsi warna KPI: hijau ≤ 2,5 m/s², kuning ≤ 4 m/s², merah di atasnya. <b>Perlu uji gesek</b> tray beku/berembun di sabuk TPU.</li>
+      <li><b>Transfer (pendorong samping):</b> sumbu servo z di sisi +x CV filling; lengan pendek masuk menyamping 90 mm ke celah belakang produk, ujung jari POM (tinggi 1–4,5 mm) masuk 7 mm di bawah bibir dan menyentuh badan tray, lalu mendorong (maks 700 mm/s, ±2,5 m/s²) sampai produk berhenti tepat di tengah saku; mundur 8 mm lalu keluar ke samping. Perlambatan dibatasi gesek tray–belt (asumsi μ 0,35). Detail & perbandingan dengan gantry atas ada di halaman transfer terpisah.</li>
+      <li><b>Intermittent (servo):</b> CV ber-cleat harus diam selama produk menyeberang sampai jari mundur (±0,50 s). Sisa waktu takt (±0,96 s) dipakai untuk bergerak: 1 pitch per produk, ditambah lompatan sebesar saku kosong setelah produk terakhir grup. Profil trapesium 1/3–1/3–1/3 (a = 4,5 × jarak ÷ waktu²). Saat melompat produk didorong tonjolan cleat 40 × 5 mm (celah ±5 mm). Warna KPI: hijau ≤ 2,5 m/s², kuning ≤ 4, merah di atasnya.</li>
       <li><b>Titik ambil:</b> grup diambil di jeda diam pertama saat pusat grup ≤ batas jangkauan dekat lane. Gripper turun sambil ikut belt yang sedang melambat, lip masuk saat belt diam, dan produk sudah terangkat ±10 mm sebelum belt bergerak lagi (perlu ±0,22 s).</li>
-      <li><b>Risiko Opsi C:</b> (1) pemandu sisi dinding di titik transfer menahan <b>ujung tray</b>, padahal adonan rata dengan ujung tray, jadi ada titik kontak produk; (2) produk bisa bergeser di saku saat lompat; (3) CV ber-cleat ±4,8 m + CV filling dicuci; (4) grup yang tidak terambil di model jatuh ke bin di ujung, di lapangan reject sebaiknya di CV filling sebelum transfer.</li>
+      <li><b>Risiko Opsi C:</b> (1) dinding badan tray didorong di ujung belakang — kekuatan dan gesek tray beku perlu diuji; (2) tumbukan kecil produk ke tonjolan cleat saat lompat berhenti; (3) CV ber-cleat ±4,8 m + CV filling dicuci; (4) grup yang tidak terambil di model jatuh ke bin di ujung, di lapangan reject sebaiknya di CV filling sebelum transfer.</li>
       <li><b>Robot:</b> KR 10 R1100 versi standar (bukan HM, sesuai info tim KUKA) untuk kedua opsi. <b>Dinamika (asumsi, perlu KUKA.Sim):</b> kosong Opsi B' 2,5 m/s, 12 m/s²; Opsi C 2 m/s, 10 m/s². Saat membawa produk: kecepatan sesuai slider; akselerasi Opsi B' sesuai slider, Opsi C 4 m/s². Buka/tutup pengait 0,08–0,12 s.</li>
       <li><b>Plate:</b> 759 × 371 mm, laju = output ÷ produk per plate (URS 8–13 plate/min). Pitch produk di plate 125 (5) atau 150 (4), ≥ 70 mm dari tepi.</li>
     </ul>
@@ -249,7 +246,7 @@ function pathAt(x){ // posisi & arah produk untuk koordinat lurus x (x > XB = ma
   if(s < L1) return {x:XB + RA, z:ZF + s, yaw:-Math.PI/2};
   const f = (s - L1)/RA; return {x:XB + RA*Math.cos(f), z:-RA + RA*Math.sin(f), yaw:-(f + Math.PI/2)}; }
 const TL = 179.5, TW = 84.3;
-const SH = {ppm:41, speed:1, n:5, lc:7.5, zt:340, vB:1600, aB:15000, vC:500, gapM:2, vT:250};
+const SH = {ppm:41, speed:1, n:5, lc:7.5, zt:340, vB:1600, aB:15000, vC:500, gapM:3};
 const takt = () => 60/SH.ppm;
 const vPlate = () => P*SH.ppm/SH.n/60;
 const pitchPlate = () => SH.n === 5 ? 125 : 150;
@@ -262,7 +259,7 @@ const lerpPose = (a, b, e, lift) => ({x:a.x + (b.x-a.x)*e, y:a.y + (b.y-a.y)*e +
 
 // ================= material & helper =================
 const std = (c,r,m) => new THREE.MeshStandardMaterial({color:c, roughness:r, metalness:m});
-const M = { steel:std(0xb7bec2,.4,.25), steelD:std(0x7b858b,.45,.3), ss:std(0xdfe3e5,.3,.3), black:std(0x24272b,.55,.2), white:std(0xeef0ef,.35,.1),
+const M = { pom:std(0x2a6fdb,.5,0), sens:std(0xf2b134,.5,.1), steel:std(0xb7bec2,.4,.25), steelD:std(0x7b858b,.45,.3), ss:std(0xdfe3e5,.3,.3), black:std(0x24272b,.55,.2), white:std(0xeef0ef,.35,.1),
   belt:std(0x7fa7c2,.7,0), beltC:std(0x8fb7a2,.7,0), cleat:std(0x2f6f57,.6,0), plate:std(0xf3f4f0,.7,0), wall:std(0x2f3438,.7,.1), rej:std(0xc62828,.6,0), orange:std(0xf06a1a,.45,.1),
   tray:new THREE.MeshStandardMaterial({color:0xe6edf2, roughness:.25, transparent:true, opacity:.9}), ice:std(0xf3e6cf,.85,0), wafer:std(0xb98256,.8,0), choc:std(0x4a2a18,.55,0) };
 const gc = {}; const bgeo = (w,h,d) => gc[w+'|'+h+'|'+d] || (gc[w+'|'+h+'|'+d] = new THREE.BoxGeometry(w,h,d));
@@ -462,7 +459,13 @@ function OptionC(){
   const S = Sim('C', M.belt, 240, 'C'), scene = S.scene;
   const XF = XB + RA, ZS = ZF;                 // CV filling: as x = keluaran mesin, produk bergerak +z (ke arah dinding), mulai di z = ZF
   const GW = 240, XGE = 430, XGT = XF + 160;   // CV ber-cleat: di as conveyor lama (z = 0), bergerak −x, berhenti di tepi lane
-  const ZST = -(GW/2 + 90), ZIN = -30, ZUP = -530;   // produk mulai menyeberang / sudah di atas CV ber-cleat / awal bagian pemercepat
+  // transfer: pendorong servo dari samping (sisi +x), jari POM masuk 7 mm di bawah bibir, menyentuh badan tray
+  const PU = {zc:-300, vp:700, ap:2500, lid:89.75, face:1.8, toe:7, tIn:0.12, tCl:0.06, tBk:0.05, tOut:0.12, back:8, gin:12, xout:90};
+  const PR = (() => { const a = PU.ap, Dd = -PU.zc; let v = Math.min(PU.vp, Math.sqrt((2*a*Dd + 250*250)/2));
+    const t1 = (v - 250)/a, d1 = (v*v - 250*250)/(2*a), t3 = v/a, d3 = v*v/(2*a), d2 = Math.max(0, Dd - d1 - d3), t2 = d2/v, Tp = t1 + t2 + t3;
+    const zP = tau => tau <= 0 ? PU.zc + 250*tau : tau < t1 ? PU.zc + 250*tau + a*tau*tau/2 : tau < t1 + t2 ? PU.zc + d1 + v*(tau - t1) : tau < Tp ? (() => { const u = tau - t1 - t2; return PU.zc + d1 + d2 + v*u - a*u*u/2; })() : 0;
+    let lo = 0, hi = Tp; for(let k=0;k<40;k++){ const m = (lo+hi)/2; if(zP(m) < -GW/2 - PU.lid) lo = m; else hi = m; }
+    return {v, Tp, zP, tau0:lo}; })();
   const RB = {v:2000, a:10000, aL:4000, settle:0.05, grip:0.12};
   const ARM = {x:800, y:950, z:-500, tx:-100, h1:400, L1:560, L2:515, L3:110, GH:270};   // trolley di sisi operator, menjauh dari KR180
   const HOV = 70, ZPL = 0;
@@ -470,18 +473,24 @@ function OptionC(){
   // ---- CV filling ----
   { const z0 = ZS - 300, z1 = -GW/2 - 8, len = z1 - z0, zc = (z0 + z1)/2;
     box(240, 10, len, M.belt, XF, YC-5, zc, scene); box(8, 60, len, M.ss, XF - 126, YC-40, zc, scene); box(8, 60, len, M.ss, XF + 126, YC-40, zc, scene);
-    box(240, 2, 6, M.steelD, XF, YC+0.5, ZUP, scene);
+    box(6, 4, len - 40, M.pom, XF - 42.25, YC + 2.5, z1 - (len - 40)/2 + 5, scene);                                   // rel pelurus rendah sisi −x (penuh)
+    box(6, 4, 300, M.pom, XF + 42.25, YC + 2.5, -620, scene);                                                       // sisi lengan: selesai sebelum zona dorong
+    cyl(7, 240, M.steelD, XF, YC - 7, z1 + 1, scene, 'x');                                                   // nosebar Ø14 (ditarik = reject)
+    box(30, 40, 30, M.sens, XF - 150, YC + 30, -560, scene);                                                 // photo-eye difus
+    box(70, 100, 860, M.ss, XF + 280, YC - 10, -560, scene); for(const z of [-950, -180]) box(70, YC - 60, 70, M.ss, XF + 280, (YC - 60)/2 - 40, z, scene);   // sumbu servo z pendorong samping
     for(const z of [z0 + 80, z1 - 60]){ box(40, YC-60, 40, M.ss, XF - 126, (YC-60)/2, z, scene); box(40, YC-60, 40, M.ss, XF + 126, (YC-60)/2, z, scene); } }
   // ---- CV ber-cleat (servo, intermittent) ----
   { const len = XGT - XGE, xc = (XGT + XGE)/2;
     box(len, 10, GW, M.beltC, xc, YC-5, 0, scene);
     box(len, 60, 8, M.ss, xc, YC-40, GW/2 + 6, scene); box(len, 60, 8, M.ss, xc, YC-40, -GW/2 - 6, scene);
-    box(len - 40, 45, 8, M.ss, xc + 20, YC+22, GW/2 + 6, scene);   // pemandu sisi dinding = penahan akhir transfer (menyentuh ujung tray)
+    box(len - 40, 4, 6, M.pom, xc + 20, YC + 2.5, 90, scene);   // penahan pengaman rendah sisi dinding (di bawah bibir, celah 2 mm)
     cyl(22, GW, M.steelD, XGE + 10, YC-22, 0, scene, 'z'); cyl(22, GW, M.steelD, XGT - 10, YC-22, 0, scene, 'z');
     box(160, 160, 160, M.steelD, XGT - 40, YC-120, GW/2 + 100, scene);   // servo + gearbox
     for(let x = XGE + 80; x < XGT; x += 900){ box(40, YC-60, 40, M.ss, x, (YC-60)/2, GW/2 + 6, scene); box(40, YC-60, 40, M.ss, x, (YC-60)/2, -GW/2 - 6, scene); }
     box(300, 280, 170, M.rej, XGE + 170, 140, 235, scene); }   // bin di sisi dinding (antara CV ber-cleat dan dinding)
-  const cleats = []; for(let k=0;k<60;k++){ const g = new THREE.Group(); scene.add(g); box(10, 5, 10, M.cleat, 0, YC+2.5, 82, g); box(10, 5, 10, M.cleat, 0, YC+2.5, -82, g); cleats.push(g); }
+  const cleats = []; for(let k=0;k<60;k++){ const g = new THREE.Group(); scene.add(g); box(40, 5, 12, M.cleat, 0, YC+2.5, 80, g); box(40, 5, 12, M.cleat, 0, YC+2.5, -80, g); cleats.push(g); }
+  const carS = new THREE.Group(); scene.add(carS); box(90, 70, 120, M.steelD, XF + 280, YC + 75, 0, carS); box(150, 30, 50, M.steel, XF + 205, YC + 55, -25, carS);
+  const fingS = new THREE.Group(); carS.add(fingS); box(50, 36, 6, M.pom, 0, YC + 19, -3, fingS); box(50, 3.5, 7, M.pom, 0, YC + 2.75, 3.5, fingS); box(230, 14, 20, M.steel, 140, YC + 30, -10, fingS);
   const arm = makeArm(scene, ARM, M.orange);
   const fl = new THREE.Group(); scene.add(fl); cyl(45, 20, M.steelD, 0, -10, 0, fl);
   const grip = new THREE.Group(); fl.add(grip); grip.position.y = -ARM.GH; box(40, 130, 40, M.steelD, 0, 205, 0, grip);
@@ -490,12 +499,24 @@ function OptionC(){
   S.CAMS = {iso:{p:[-2300,3200,-3300], t:[1400,1000,-300]}, top:{p:[1700,7500,-400.1], t:[1700,0,-400]}, close:{p:[2400,3000,-1300], t:[350,1050,-50]}, lay:{p:[2600,13000,-2600.1], t:[2600,0,-2600]}};
   S.addLabel('CV filling (tetap)', [XF, 1400, -700]); S.addLabel('CV ber-cleat intermittent (servo)', [2700, 1380, 0]); S.addLabel('Mesin filling Viennetta', [XB + RA + 250, 1900, ZF - 1500]); S.addLabel('KR180 Cornetto (parkir)', [1710, 1800, -1100]); S.addLabel('Cone line', [1800, 1600, -4200]); S.addLabel('KR 10 R1100 di trolley', [ARM.x + ARM.tx, 1900, ARM.z - 120], true);
   S.addLabel('Dinding tunnel', [-900, 2200, 0], false, v => v.z = SH.zt); S.addLabel('Bin reject', [XGE + 170, 420, 235]);
+  S.addLabel('Pendorong servo samping', [XF + 300, 1450, -600], true);
   // ---- waktu produk di CV filling ----
   const tS = i => i*takt();
-  const tZ = z => SH.vT > 250 && z > ZUP ? (ZUP - ZS)/250 + (z - ZUP)/SH.vT : (z - ZS)/250;   // waktu dari keluaran filling sampai posisi z
-  const zAt = tr => { const t1 = (ZUP - ZS)/250; return SH.vT > 250 && tr > t1 ? Math.min(0, ZUP + SH.vT*(tr - t1)) : Math.min(0, ZS + 250*tr); };
-  const tA = i => tS(i) + tZ(ZST), tIn = i => tS(i) + tZ(ZIN);   // CV ber-cleat harus diam selama [tA, tIn]
-  const W = () => takt() - (tZ(ZIN) - tZ(ZST));                    // jendela gerak per produk
+  const tC = i => tS(i) + (PU.zc - ZS)/250;                       // jari menyentuh badan tray
+  const zAt = (i, t) => t < tC(i) ? ZS + 250*(t - tS(i)) : PR.zP(t - tC(i));
+  const tA = i => tC(i) + PR.tau0, tIn = i => tC(i) + PR.Tp + PU.tBk + 0.01;   // CV ber-cleat harus diam selama [tA, tIn]
+  const dwellT = () => PR.Tp - PR.tau0 + PU.tBk + 0.01;
+  const W = () => takt() - dwellT();                                // jendela gerak per produk
+  const tD = i => tC(i) - PU.tIn - PU.tCl;
+  function finger(t){ const i = Math.floor((t - tD(0))/takt()); if(i < 0) return {z:ZS - 300, xo:PU.xout};
+    let tau = t - tD(i); const zr = zAt(i, t) - PU.lid, zb = -PU.lid - PU.face;
+    if(tau < PU.tIn) return {z:zr - PU.gin, xo:PU.xout*(1 - ease(tau/PU.tIn))};
+    tau -= PU.tIn; if(tau < PU.tCl) return {z:zr - PU.gin + (PU.gin - PU.face)*ease(tau/PU.tCl), xo:0};
+    tau -= PU.tCl; if(tau < PR.Tp) return {z:zr - PU.face, xo:0};
+    tau -= PR.Tp; if(tau < PU.tBk) return {z:zb - PU.back*ease(tau/PU.tBk), xo:0};
+    tau -= PU.tBk; if(tau < PU.tOut) return {z:zb - PU.back, xo:PU.xout*ease(tau/PU.tOut)};
+    tau -= PU.tOut; const Tr = takt() - PU.tIn - PU.tCl - PR.Tp - PU.tBk - PU.tOut, zn = zAt(i + 1, tD(i + 1)) - PU.lid - PU.gin;
+    return {z:zb - PU.back + (zn - (zb - PU.back))*ease(Math.min(1, tau/Tr)), xo:PU.xout}; }
   // ---- posisi belt (kumulatif) ----
   const Bc = i => i*p() + Math.floor(i/n())*D();
   const dI = i => p() + ((i % n()) === n() - 1 ? D() : 0);
@@ -523,7 +544,7 @@ function OptionC(){
     while(T >= S.nextIdx*takt()){ const i = S.nextIdx++; S.prods.push({i, st:'conv', tS:tS(i), m:makeProduct(scene), x:XF, y:YC, z:ZS, rot:Math.PI/2}); }
     const B = belt(T);
     for(const q of S.prods){
-      if(q.st === 'conv'){ q.z = zAt(T - q.tS); q.x = XF - Math.max(0, B - Bc(q.i)); q.rot = Math.PI/2; if(q.x < XGE + 60){ q.st = 'rej'; q.vy = 0; S.st.miss++; } }
+      if(q.st === 'conv'){ q.z = zAt(q.i, T); q.x = XF - Math.max(0, B - Bc(q.i)); q.rot = Math.PI/2; if(q.x < XGE + 60){ q.st = 'rej'; q.vy = 0; S.st.miss++; } }
       if(q.st === 'rej'){ q.vy -= 9810*dt; q.y += q.vy*dt; q.z = Math.min(235, q.z + 400*dt); if(q.y < 300) q.gone = true; }
       S.tunnel(q, 0); }
     R.t += dt; const f = R.d > 0 ? Math.min(1, R.t/R.d) : 1, e = ease(f);
@@ -549,15 +570,16 @@ function OptionC(){
     R.held.forEach(q => { q.x = R.pose.x + dxj(q.j); q.y = R.pose.y; q.z = R.pose.z; q.rot = Math.PI/2; });
     S.cleanup(); };
   S.sync = (() => { const base = S.sync; return () => { base();
+    const Fp = finger(S.T); carS.position.z = Fp.z; fingS.position.x = XF + Fp.xo;
     const F = arm.update(R.pose); fl.position.copy(F); S.st.reach = Math.max(S.st.reach, arm.reach);
     bar.scale.x = n()*p() + 40;
     heads.forEach((hd, j) => { hd.h.visible = j < n(); hd.h.position.x = dxj(j); setJaw(hd, R.jaw); });
     const B = belt(S.T), ph = ((B % p()) + p()) % p();
     cleats.forEach((c, k) => { const x = XF + p()/2 - ph - (k - 2)*p(); c.position.x = x; c.visible = x > XGE + 10 && x < XGT - 15; });
     const g0 = Math.floor((S.T - tPl0)/(n()*takt())) - 10; S.place(g0, plateC); }; })();
-  const NM = ['Index 1 pitch per produk, lalu lompat','Grup diam di titik ambil, lip masuk','Angkat, bawa ke plate (tanpa putar)','Lepas di plate, kembali'];
+  const NM = ['Pendorong samping memasukkan produk ke saku; index 1 pitch, lalu lompat','Grup diam di titik ambil, lip masuk','Angkat, bawa ke plate (tanpa putar)','Lepas di plate, kembali'];
   const SI = {READY:0, DESC:1, CLOSE:1, UP:2, MOVE:2, PLACE:3, OPEN:3, RET:3};
-  S.info = () => { const w = W(), dJ = p() + D(); return {w, dJ, aJ:4.5*dJ/(w*w)/1000, vJ:1.5*dJ/w/1000, aI:4.5*p()/(w*w)/1000, vAvg:(n()*p() + D())/(n()*takt()), dwell:tZ(ZIN) - tZ(ZST), xp:xPick(0)}; };
+  S.info = () => { const w = W(), dJ = p() + D(); return {w, dJ, aJ:4.5*dJ/(w*w)/1000, vJ:1.5*dJ/w/1000, aI:4.5*p()/(w*w)/1000, vAvg:(n()*p() + D())/(n()*takt()), dwell:dwellT(), xp:xPick(0)}; };
   S.status = () => { const s = SI[R.st]; stepsOn('C', s, NM[s], 4); const I = S.info();
     const av = n()*takt(), cy = S.st.cyc, mx = cy.length ? Math.max(...cy) : NaN;
     setN('C-cyc', fmt(mx, 2) + ' / ' + fmt(av, 2) + ' <small>s</small>', mx > av ? 'bad' : mx > av*0.85 ? 'warn' : '');
@@ -600,7 +622,7 @@ bind('vB', 'vB', v => v + ' mm/s', sims[0]);
 { const el = $('aB'); const u = () => { SH.aB = +el.value*1000; $('aBO').textContent = el.value + ' m/s²'; }; el.addEventListener('input', u); el.addEventListener('change', () => warm(sims[0])); u(); } bind('vC', 'vC', v => v + ' mm/s', sims[1]);
 function seg(ids, key, vals, only){ ids.forEach((id, i) => $(id).addEventListener('click', () => { ids.forEach(j => $(j).setAttribute('aria-pressed', String(j===id))); SH[key] = vals[i]; (only ? [only] : sims).forEach(warm); })); }
 seg(['n4','n5'], 'n', [4,5]);
-seg(['vt1','vt2'], 'vT', [250,500], sims[1]); { const el = $('gapM'); const u = () => { SH.gapM = +el.value; $('gapMO').textContent = el.value + ' saku (' + (SH.gapM*pitchPlate()) + ' mm)'; }; el.addEventListener('input', u); el.addEventListener('change', () => warm(sims[1])); u(); $('n4').addEventListener('click', u); $('n5').addEventListener('click', u); }
+{ const el = $('gapM'); const u = () => { SH.gapM = +el.value; $('gapMO').textContent = el.value + ' saku (' + (SH.gapM*pitchPlate()) + ' mm)'; }; el.addEventListener('input', u); el.addEventListener('change', () => warm(sims[1])); u(); $('n4').addEventListener('click', u); $('n5').addEventListener('click', u); }
 sims.forEach(s => { s.resize(); s.setCam('iso'); });
 restartAll();
 
